@@ -59,3 +59,20 @@ test( 'the beacon posts the token, with the nonce in the address', () => {
 test( 'a browser without a beacon is not asked', () => {
 	expect( beacon( {}, { rest: REST, nonce: 'n' }, 'abc' ) ).toBe( false );
 } );
+
+test( 'a message of markup -- core’s critical error -- is said plainly', async () => {
+	const apiFetch = vi.fn( () =>
+		Promise.reject( {
+			code: 'internal_server_error',
+			message: '<p>There has been a critical error on this website.</p>',
+		} )
+	);
+
+	const error = await createAsk( apiFetch, { rest: REST, nonce: 'n' } )(
+		'start'
+	).catch( ( failed ) => failed );
+
+	expect( friendly( error ) ).toBe(
+		'Something went wrong on the server. Try again, and if it keeps happening, ask whoever looks after your site.'
+	);
+} );

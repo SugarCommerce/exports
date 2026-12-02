@@ -106,4 +106,21 @@ final class ControllerTest extends TestCase {
 			)
 		);
 	}
+
+	/**
+	 * The page's arguments go through the route's own sanitizer as core
+	 * calls it: with the request and the parameter's name as well.
+	 */
+	public function test_the_routes_sanitizer_takes_what_core_hands_it(): void {
+		$this->numbers( 1 );
+
+		Controller::register();
+
+		$sanitize = $GLOBALS['ex_routes'][ Runtime::rest_namespace() . '/start' ]['args']['args']['sanitize_callback'];
+
+		$this->assertSame(
+			[ 'filters' => [ 'status' => 'paid' ] ],
+			call_user_func( $sanitize, [ 'filters' => [ 'status' => '<i>paid</i>' ] ], new WP_REST_Request( [] ), 'args' )
+		);
+	}
 }

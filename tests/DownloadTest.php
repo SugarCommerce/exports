@@ -143,4 +143,24 @@ final class DownloadTest extends TestCase {
 			$this->assertSame( 403, $died->getCode() );
 		}
 	}
+
+	/**
+	 * A file that resolves outside the folder -- a link put in its place --
+	 * is not read, whatever the run says.
+	 */
+	public function test_a_file_outside_the_folder_is_refused(): void {
+		[ $run, $query ] = $this->link();
+
+		$outside = sys_get_temp_dir() . '/sugarcommerce-exports-outside-' . getmypid() . '.csv';
+
+		file_put_contents( $outside, "secret\n" );
+		unlink( $run->file() );
+		symlink( $outside, $run->file() );
+
+		try {
+			$this->assertSame( 'export_gone', Download::check( $query )->get_error_code() );
+		} finally {
+			unlink( $outside );
+		}
+	}
 }

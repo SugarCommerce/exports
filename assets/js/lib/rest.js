@@ -71,7 +71,10 @@ export function failure( error ) {
 		! ( error instanceof Error ) &&
 		'AbortError' !== error.name &&
 		'invalid_json' !== code &&
-		error.message
+		error.message &&
+		// Core's "There has been a critical error" page comes back as a
+		// message of markup, which is not something to show as it is.
+		! /<[a-z][^>]*>/i.test( String( error.message ) )
 	) {
 		return refusal( String( error.message ) );
 	}

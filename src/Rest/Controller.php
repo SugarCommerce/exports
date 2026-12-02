@@ -97,7 +97,10 @@ final class Controller {
 					'args'       => [
 						'type'              => 'object',
 						'default'           => [],
-						'sanitize_callback' => [ __CLASS__, 'clean' ],
+						// Core hands a sanitizer the request and the name
+						// as well, and clean()'s second parameter is how far
+						// down it is.
+						'sanitize_callback' => static fn( $value ): array => self::clean( $value ),
 					],
 					'background' => [
 						'type'    => 'boolean',

@@ -45,7 +45,7 @@ final class Writer {
 	 * @since 1.0.0
 	 *
 	 * @param string                           $path    The file.
-	 * @param array<int, array<string, mixed>> $rows    The rows.
+	 * @param array<int, mixed>                $rows    The rows.
 	 * @param array<string, string>            $columns Column key => heading.
 	 * @param bool                             $first   Whether this starts the file.
 	 *
@@ -60,6 +60,8 @@ final class Writer {
 			return false;
 		}
 
+		// A row that is not a row is left out rather than fatal.
+		$rows  = array_values( array_filter( $rows, 'is_array' ) );
 		$lines = [];
 
 		if ( $first && [] !== $rows ) {
