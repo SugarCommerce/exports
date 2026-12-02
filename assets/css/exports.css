@@ -98,14 +98,8 @@
 	gap: 8px;
 }
 
-/* A phone: the line under the bar goes under itself rather than off the
-   card, and the buttons are big enough for a thumb. */
+/* A phone: the buttons are big enough for a thumb. */
 @media screen and (max-width: 600px) {
-	.sugarcommerce-exports-info {
-		flex-direction: column;
-		gap: 2px;
-	}
-
 	.sugarcommerce-exports-actions .button {
 		min-height: 40px;
 	}
