@@ -1,0 +1,191 @@
+<?php
+/**
+ * Files
+ *
+ * @package     SugarCommerce\Exports
+ * @copyright   Copyright (c) 2026, ArrayPress Limited
+ * @license     GPL2+
+ * @since       1.0.0
+ */
+
+declare( strict_types=1 );
+
+namespace SugarCommerce\Exports;
+
+use SugarCommerce\Exports\Utils\Runtime;
+use SugarCommerce\Storage\Files\Path;
+use SugarCommerce\Storage\Folders\Folder;
+use SugarCommerce\Storage\Folders\Folders;
+use WP_Error;
+
+/**
+ * Where an export is written while it is being made, and how long it stays.
+ *
+ * An export is the shop's customer list, or every sign-in on the site with
+ * the address it came from. It is written to a folder of its own under
+ * uploads that sugarcommerce/storage guards -- an .htaccess that refuses
+ * everything, index files, and the rules an nginx site needs to be told
+ * about -- under a name nobody can guess, and is only ever handed over by
+ * Download, which reads it off disk for a person it has checked.
+ *
+ * Nothing is kept longer than it is wanted. A file a browser stopped writing
+ * is gone the next day; a finished one is gone when its link stops working.
+ * The clear-out runs daily on WP-Cron, not on Action Scheduler, so a plugin
+ * without the background still has its abandoned files removed.
+ *
+ * @since 1.0.0
+ */
+final class Files {
+
+	/**
+	 * How long a file nobody finished is kept.
+	 *
+	 * @since 1.0.0
+	 */
+	public const int UNFINISHED = DAY_IN_SECONDS;
+
+	/**
+	 * The folder, as sugarcommerce/storage keeps it.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return Folder
+	 */
+	public static function folder(): Folder {
+		$id = Runtime::key();
+
+		return Folders::get( $id ) ?? Folders::register(
+			$id,
+			[
+				// One flat folder: a file lives a week at most, and the
+				// clear-out reads it in one listing.
+				'dated' => false,
+			]
+		) ?? new Folder( $id );
+	}
+
+	/**
+	 * Where the files are, made and guarded if they are not.
+	 *
+	 * Guarded here as well as on `admin_init`, where storage guards its
+	 * folders: an export is started over REST and carried on by Action
+	 * Scheduler, and neither runs `admin_init`.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string|WP_Error
+	 */
+	public static function directory(): string|WP_Error {
+		$folder  = self::folder();
+		$guarded = $folder->protect();
+
+		if ( $guarded instanceof WP_Error ) {
+			return $guarded;
+		}
+
+		return $folder->path();
+	}
+
+	/**
+	 * Where one export's file, or what is known about it, is kept.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $token     The run.
+	 * @param string $extension `csv` for the file, `json` for its state.
+	 *
+	 * @return string
+	 */
+	public static function path( string $token, string $extension = 'csv' ): string {
+		return trailingslashit( self::folder()->path() ) . $token . '.' . $extension;
+	}
+
+	/**
+	 * A path, if it really is one of these files.
+	 *
+	 * Resolved through realpath and checked to be inside the folder, so a
+	 * state file somebody tampered with cannot point the download at
+	 * wp-config.php.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $path The path.
+	 *
+	 * @return string|null
+	 */
+	public static function inside( string $path ): ?string {
+		return Path::within( self::folder()->path(), $path );
+	}
+
+	/**
+	 * Clear out what is no longer wanted.
+	 *
+	 * An unfinished file -- a browser closed half way, a background run that
+	 * gave up -- once nothing has been written to it for a day; a finished
+	 * one once its link has expired; a file with nothing known about it,
+	 * after a day. Daily, on WP-Cron.
+	 *
+	 * @since 1.0.0
+	 *
+	 * Takes nothing: WP-Cron hands a hook with no arguments an empty
+	 * string, which no typed parameter would accept.
+	 *
+	 * @return int How many runs were removed.
+	 */
+	public static function sweep(): int {
+		return self::sweep_at( time() );
+	}
+
+	/**
+	 * Clear out what is no longer wanted, as of a moment.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $now The moment to judge by.
+	 *
+	 * @return int How many runs were removed.
+	 */
+	public static function sweep_at( int $now ): int {
+		$directory = self::folder()->path();
+
+		if ( ! is_dir( $directory ) ) {
+			return 0;
+		}
+
+		$removed = 0;
+
+		foreach ( (array) glob( trailingslashit( $directory ) . '*.json' ) as $state ) {
+			$run = Run::find( basename( (string) $state, '.json' ) );
+
+			if ( null === $run ) {
+				continue;
+			}
+
+			if ( $run->is_ready() ? $run->expires() > $now : $run->touched() > $now - self::UNFINISHED ) {
+				continue;
+			}
+
+			Exports::queue()?->clear( $run->token() );
+			$run->delete();
+
+			++$removed;
+		}
+
+		// A file whose state has gone: written before the state could be
+		// saved, or left by a copy of the library that crashed between the
+		// two deletes.
+		foreach ( (array) glob( trailingslashit( $directory ) . '*.csv' ) as $file ) {
+			$file = (string) $file;
+
+			if ( file_exists( substr( $file, 0, -4 ) . '.json' ) || (int) filemtime( $file ) > $now - self::UNFINISHED ) {
+				continue;
+			}
+
+			wp_delete_file( $file );
+
+			++$removed;
+		}
+
+		return $removed;
+	}
+}

@@ -1,0 +1,277 @@
+# SugarCommerce Exports
+
+CSV exports that do not time out: written a batch at a time from the
+browser, with a bar and a Cancel button, or in the background on Action
+Scheduler when the file is too big to wait for -- and handed over through a
+signed link that works for the person who asked, for a week.
+
+## What it does
+
+An export works until somebody has a year of orders. Then the one request
+that builds the file runs out of time, or memory, and the person gets a
+white page. Writing it a batch at a time, each batch its own request, fixes
+that, and brings new problems: the page has to stay open, closing it leaves
+half a customer list on disk, and half a million rows is a page held open
+for minutes by somebody who did not know it had to be.
+
+This is all of that, once. An export is a list of columns, something that
+counts the rows and something that reads a batch of them. The library
+writes the file -- from the browser while the person watches, or in the
+background when there are too many rows or they ask -- deletes what nobody
+finished, and hands the file over only to the person it was made for.
+
+It sends no email. When an export is ready it says so on a hook, with the
+link, and the plugin decides whether that is an email, a notice, or nothing.
+
+## Features
+
+* Write a CSV a batch at a time, reading the rows by offset or by key
+* Cancel an export part way, and delete what it had written
+* Warn before a page writing an export is left, and cancel it if it is left anyway
+* Write a big export in the background on Action Scheduler, a chunk an action, resuming exactly where an action died
+* Follow a background export's progress on the page, and close the page if you like
+* Hand the file over through a signed link, for one person, for a week
+* Clear out files nobody finished after a day, and finished ones when their link expires
+* Defuse every cell a spreadsheet would run as a formula
+
+## Installation
+
+```bash
+composer require sugarcommerce/exports
+```
+
+It requires `sugarcommerce/storage`, whose guarded upload folder the files are
+written to, `sugarcommerce/text` for the CSV, and `sugarcommerce/plugin`. The
+background needs `sugarcommerce/jobs` and a running copy of Action Scheduler;
+without both, every export is written in the browser.
+
+## Quick start
+
+```php
+use SugarCommerce\Exports\Controls;
+use SugarCommerce\Exports\Exports;
+
+add_action( 'init', function () {
+	Exports::register( 'myshop-orders', [
+		'title'      => __( 'Orders', 'my-shop' ),
+		'capability' => 'manage_options',
+		'columns'    => [ 'number' => __( 'Order', 'my-shop' ), 'total' => __( 'Total', 'my-shop' ) ],
+		'count'      => fn( array $args ): int => myshop_count_orders( $args['filters'] ?? [] ),
+		'rows'       => function ( array $args ): array {
+			$rows = myshop_order_rows( $args['filters'] ?? [], $args['after'] ?? 0, $args['limit'] );
+
+			return [ 'rows' => $rows, 'cursor' => [] === $rows ? null : end( $rows )['id'] ];
+		},
+	] );
+} );
+
+// On the screen, inside whatever card the export has:
+Controls::render( 'myshop-orders' );
+
+// And on admin_enqueue_scripts for that screen:
+Controls::enqueue();
+```
+
+## Registering an export
+
+| Key | What it is |
+|---|---|
+| `title` | What it is called. |
+| `capability` | What it takes to start it, carry it on or download it. `manage_options`. |
+| `columns` | Column key => heading, in order. A row's key with no heading is its own heading. |
+| `count` | `( array $args ): int` -- how many rows. Asked once, as it starts. |
+| `rows` | `( array $args ): array` -- one batch. `$args` has `offset`, `limit` and `after`. |
+| `args` | `( array $given, Export $export ): array` -- what the rows are asked for with, from what the page sent. |
+| `batch_size` | Rows a batch. 1,000. |
+| `filename` | The file's name, or `( array $args ): string`. The day and `.csv` are added. |
+| `background` | Whether it may be written in the background. True. |
+
+**Rows by key.** A row source that answers `[ 'rows' => [...], 'cursor' =>
+$last_id ]` is handed that cursor back as `after` on the next batch. Read by
+offset, the hundredth batch counts its way past 99,000 rows first; read by
+key, every batch costs the same. One that answers a plain list is paged by
+`offset`, as before.
+
+**What the page sends.** Just before it starts, the controls fire
+`sugarcommerce-exports:collect` on themselves, bubbling, with `detail.args`
+to add to. The card around them adds what it knows -- the reports library
+adds the period and the card's filters. The server reduces what arrives to
+strings and lists of them, two levels deep, and hands it to `args`, whose
+answer is kept with the run: every later batch, including one an hour later
+in the background, is asked with the same. So it must be plain values.
+
+**A family registered late.** A screen that puts itself together only when
+something asks -- a report -- names a callback that registers its exports
+when one of them is first asked for:
+
+```php
+Exports::source( 'shop_reports-', fn() => Reports::get( 'shop_reports' )?->get_exports() );
+```
+
+## In the browser
+
+Each batch is a request, the next sent when the last has answered. The line
+under the bar is the server's -- "Exporting 120,000 / 508,738", with the
+numbers written by `number_format_i18n()` -- and the script formats nothing.
+
+While it runs, the page asks the browser to warn before it is left ("An
+export is still running. If you leave, it stops."). Left anyway, the page
+sends `navigator.sendBeacon()` to the cancel route, the one request a browser
+sends from a page that is going; it carries the REST nonce as `_wpnonce` in
+the address, since a beacon cannot set a header. The half-written file is
+deleted at once. Cancel does the same from the button.
+
+When the last batch is in, the page opens the signed link and the file
+downloads. A file the browser wrote is the browser's to take once: it is
+deleted as it is sent.
+
+## In the background
+
+Offered only when this build bundles `sugarcommerce/jobs` and Action
+Scheduler is running (`Scheduler::available()`). Both, and not only the
+second: the class is named through `Build::sibling()`, so a plugin that left
+jobs out never finds another plugin's copy, and has no background on a site
+where Action Scheduler happens to be loaded by somebody else.
+
+An export goes to the background when it has more rows than the threshold
+(`sugarcommerce_exports_threshold`, 100,000 unless filtered), or when the
+person ticks the choice under the card (its words are
+`sugarcommerce_exports_background_label`; "Email me when it’s ready" for a
+plugin that sends one). The page can be closed. While it is open it asks
+every five seconds how far the export has got and shows it, with Cancel.
+One background export a person an export: asked again while one runs, the
+running one is handed back.
+
+Each action writes up to 25,000 rows or 20 seconds' worth
+(`sugarcommerce_exports_chunk_rows`, `_chunk_seconds`), then queues the next
+and stops. The run's state is saved after every whole batch with the file's
+length then; the next batch cuts the file back to that length before it
+writes, so an action killed part way through a batch -- a fatal error, a
+host's time limit -- leaves no row in the file twice. Because a killed
+action never gets to say it failed, each action first queues its own retry
+ten minutes out, and takes it back once it has queued the next chunk. A
+batch that fails cleanly is tried again after a minute, then five; on the
+third failure the export is given up, its half-written file deleted, and
+`sugarcommerce_exports_failed` fires. The actions go in the
+`sugarcommerce_exports_group` group -- the plugin's own, so its uninstall
+clears them.
+
+## When it is ready
+
+```php
+add_action( 'sugarcommerce_exports_ready', function ( array $ready, Export $export ) {
+	if ( 'background' !== $ready['mode'] ) {
+		return; // The person was watching, and has the file.
+	}
+
+	$user = get_userdata( $ready['user'] );
+
+	wp_mail(
+		$user->user_email,
+		sprintf( 'Your %s export is ready', $ready['title'] ),
+		sprintf( "%s (%s).\n\nDownload: %s\n\n%s", $ready['title'], $ready['summary'], $ready['url'], $ready['until'] )
+	);
+}, 10, 2 );
+```
+
+`$ready` has `export`, `title`, `user`, `mode`, `notify` (whether they asked
+to be told), `rows`, `bytes`, `summary` ("508,738 rows, 96 MB"), `file` (the
+path on disk), `filename`, `url`, `expires` and `until` ("The link works
+until 9 December 2026."). The same shape, without `file`, goes to
+`sugarcommerce_exports_started`, `_downloaded`, `_cancelled` and `_failed`,
+for a plugin's audit trail.
+
+## Downloads
+
+Through `admin-post.php`, not REST: the link is opened from an email as
+often as from the page, and a REST request carries the session only with a
+nonce, which an email cannot have. A person who is signed out is sent to
+sign in and brought back.
+
+The link is an HMAC, with the site's auth salt, of the run, the export, the
+person and when it stops working -- so it cannot be moved to another run,
+forwarded, or made to last longer. Following it is checked again in full:
+signed in, the link's own person, not expired, the run there and finished,
+the export still registered and the person still holding its capability,
+the file inside the guarded folder. The file is read off disk and streamed.
+It is never at a URL of its own.
+
+Links work for a week (`sugarcommerce_exports_lifetime`, in seconds).
+
+## Files
+
+The files are in a folder of their own under uploads, registered with
+`sugarcommerce/storage` -- an .htaccess that refuses everything, index files,
+and `Folders::server_rules()` for an nginx site -- named by a UUID, beside a
+`{token}.json` of what is known about the run. A file rather than a
+transient: a transient on a site with an object cache can be evicted, and a
+background export half way through, or a link emailed for a week, cannot be
+forgotten because the cache was busy.
+
+A daily WP-Cron job removes a run nobody has written to for a day, a
+finished one once its link has expired, and a stray file after a day.
+
+## Two plugins, one library
+
+Every runtime name -- the REST namespace, the hooks, the admin-post action,
+the folder, the Action Scheduler hook and group -- comes from
+`Utils\Runtime`, derived from the build's namespace. Two plugins each
+bundling a Strauss-prefixed copy never answer each other's routes, read each
+other's runs or share a folder. The controls carry their own REST address
+and nonce, so two copies' script on one page each work their own.
+
+## The script
+
+| Module | Its job |
+|---|---|
+| `exports.js` | The entry: wires every set of controls once the page is ready |
+| `exports/controls` | Start, the batches or the background, Cancel, the file |
+| `exports/leave` | The warning before leaving, and the beacon if they leave anyway |
+| `exports/poll` | A background run's progress, one question at a time |
+| `exports/view` | What the controls show |
+| `lib/rest` | Every request, through `@wordpress/api-fetch`; the beacon |
+
+```bash
+npm ci
+npm run build      # assets/build, committed
+npm run test:js    # Vitest, in jsdom (composer test:js runs it too)
+npm run lint:js
+```
+
+## Security
+
+* Every route asks the export's capability, on every request; a download
+  asks it again when the link is followed.
+* A run is its starter's. Another person's token is answered as no run at
+  all, and a link signed for one person fails for anyone else.
+* A row source's exception says only that the export could not be read; its
+  message is shown under `WP_DEBUG` with `WP_DEBUG_DISPLAY`.
+* Every cell goes through `SugarCommerce\Text\Csv`, which defuses a leading
+  `=`, `+`, `-`, `@` or `|`.
+* A file is read only when its path resolves inside the guarded folder.
+* What the page sends is reduced to plain values before any callback sees
+  it or it is kept.
+
+## Source layout
+
+* `src/Exports.php`: the registry, the threshold and the lifetime.
+* `src/Export.php`: one export -- its columns, its callbacks, its capability.
+* `src/Runner.php`: start, a batch, ready, cancel and fail -- one path for the
+  browser and the background.
+* `src/Run.php`: one export being written, and what is said about it.
+* `src/Writer.php`, `src/Files.php`: the file, and the folder it is in.
+* `src/Download.php`: the signed link and the download.
+* `src/Controls.php`: the markup and the assets.
+* `src/Rest/Controller.php`: start, batch, cancel and status.
+* `src/Background/`: the queue (`Queue`, `Scheduled`) and a chunk (`Chunk`).
+* `src/Utils/Runtime.php`: hook, handle and route names.
+
+## Requirements
+
+* PHP 8.3 or later
+* WordPress 7.1 or later
+* Action Scheduler 3.6 or later and `sugarcommerce/jobs`, for the background
+
+## License
+
+GPL-2.0-or-later
