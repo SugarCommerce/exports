@@ -285,4 +285,20 @@ final class BackgroundTest extends TestCase {
 		$this->assertSame( [], $this->asked );
 		$this->assertNull( Runner::current( $export, 1 ) );
 	}
+
+	/**
+	 * An action that has used enough memory stops after the batch it is on
+	 * and queues the next, which starts in a process of its own.
+	 */
+	public function test_an_action_short_of_memory_stops_and_queues_the_next(): void {
+		$queue = $this->queue();
+
+		add_filter( Runtime::hook( 'chunk_full' ), static fn(): bool => true );
+
+		$run     = $this->start( $this->numbers( 35 ), true );
+		$actions = $this->work( $queue, $run->token() );
+
+		$this->assertSame( 4, $actions, 'A batch of ten an action: 10, 20, 30, 35.' );
+		$this->assertTrue( Run::find( $run->token() )->is_ready() );
+	}
 }

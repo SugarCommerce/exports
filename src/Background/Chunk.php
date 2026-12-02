@@ -125,7 +125,7 @@ final class Chunk {
 
 				return;
 			}
-		} while ( $run->is_running() && $run->done() - $from < $limit && microtime( true ) < $deadline );
+		} while ( $run->is_running() && $run->done() - $from < $limit && microtime( true ) < $deadline && ! self::full() );
 
 		$queue?->clear( $run->token() );
 
@@ -177,6 +177,43 @@ final class Chunk {
 		$latest->save();
 
 		$queue?->push( $run->token(), self::WAITS[ $attempt ] ?? self::SAFETY_NET );
+	}
+
+	/**
+	 * Whether this process has used enough memory to stop for.
+	 *
+	 * Every row read in one process stays in WordPress's runtime object
+	 * cache, and Action Scheduler runs one action after another in the same
+	 * process: half a million orders read in a loop is a fatal error part
+	 * way, found on a real shop at fifteen thousand rows and 256 MB. So the
+	 * runtime cache is let go after every batch, as Action Scheduler lets it
+	 * go between actions -- only the runtime copy, never a persistent
+	 * cache's -- and an action that is still past six tenths of the memory
+	 * it may have stops there and queues the next, which starts afresh.
+	 *
+	 * @return bool
+	 */
+	private static function full(): bool {
+		$flushes = function_exists( 'wp_cache_supports' ) ? wp_cache_supports( 'flush_runtime' ) : function_exists( 'wp_cache_flush_runtime' );
+
+		if ( $flushes && function_exists( 'wp_cache_flush_runtime' ) ) {
+			wp_cache_flush_runtime();
+		}
+
+		$limit = function_exists( 'wp_convert_hr_to_bytes' ) ? wp_convert_hr_to_bytes( (string) ini_get( 'memory_limit' ) ) : -1;
+		$used  = memory_get_usage( true );
+
+		/**
+		 * Filters whether a background action has used enough memory to
+		 * stop and queue the next.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param bool $full  Past six tenths of the limit; never without one.
+		 * @param int  $used  Bytes in use.
+		 * @param int  $limit The limit, in bytes; -1 for none.
+		 */
+		return (bool) apply_filters( Runtime::hook( 'chunk_full' ), $limit > 0 && $used > 0.6 * $limit, $used, $limit );
 	}
 
 	/**

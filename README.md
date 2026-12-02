@@ -143,8 +143,9 @@ One background export a person an export: asked again while one runs, the
 running one is handed back.
 
 Each action writes up to 25,000 rows or 20 seconds' worth
-(`sugarcommerce_exports_chunk_rows`, `_chunk_seconds`), then queues the next
-and stops. The run's state is saved after every whole batch with the file's
+(`sugarcommerce_exports_chunk_rows`, `_chunk_seconds`), or until the process
+has used six tenths of its memory (`_chunk_full`; WordPress's runtime cache is
+let go after every batch), then queues the next and stops. The run's state is saved after every whole batch with the file's
 length then; the next batch cuts the file back to that length before it
 writes, so an action killed part way through a batch -- a fatal error, a
 host's time limit -- leaves no row in the file twice. Because a killed
