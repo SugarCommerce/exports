@@ -156,9 +156,27 @@ export function setupControls(
 			},
 			( error ) => {
 				if ( asked === token ) {
+					abandon( asked );
 					failed( error );
 				}
 			}
+		);
+	};
+
+	// A run the page stopped writing is nobody's: the site is told to
+	// delete it now, and again by beacon if the page goes. Again, because
+	// the page going is itself the commonest failure -- the browser aborts
+	// the batch in flight before it fires `pagehide`, and a request sent
+	// from here then is cancelled with the page.
+	const abandon = ( asked ) => {
+		ask( 'cancel', { method: 'POST', json: { token: asked } } ).catch(
+			() => {}
+		);
+
+		win.addEventListener(
+			'pagehide',
+			() => beacon( navigator, settings, asked, win.location.origin ),
+			{ once: true }
 		);
 	};
 

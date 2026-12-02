@@ -187,6 +187,38 @@ describe( 'an export in the browser', () => {
 		] );
 	} );
 
+	test( 'a batch the page abandons -- aborted as it goes -- still cancels by beacon', async () => {
+		const box = draw();
+		const apiFetch = vi.fn( ( request ) => {
+			if ( request.url.endsWith( '/start' ) ) {
+				return Promise.resolve( run() );
+			}
+
+			// What the browser does to a fetch in flight as the page
+			// unloads, before it fires pagehide.
+			return Promise.reject( {
+				code: 'fetch_error',
+				message: 'You are probably offline.',
+			} );
+		} );
+
+		setupControls( box, { apiFetch, ...page } );
+		box.querySelector( '.sugarcommerce-exports-start' ).click();
+		await settle();
+
+		const cancel = apiFetch.mock.calls.filter( ( [ request ] ) =>
+			request.url.endsWith( '/cancel' )
+		);
+
+		expect( cancel ).toHaveLength( 1 );
+
+		window.dispatchEvent( new window.Event( 'pagehide' ) );
+
+		expect( page.beacons ).toEqual( [
+			{ url: REST + 'cancel?_wpnonce=n0nce', token: run().token },
+		] );
+	} );
+
 	test( 'Cancel stops the batches, tells the site, and stops warning', async () => {
 		const box = draw();
 		let answer;
