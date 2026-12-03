@@ -71,6 +71,28 @@ final class BackgroundTest extends TestCase {
 	}
 
 	/**
+	 * A run in the background carries the plugin's words for it, asked with
+	 * how big it is and whose it is; one the browser writes carries none.
+	 */
+	public function test_a_background_run_says_what_the_plugin_says(): void {
+		$this->queue();
+
+		add_filter( Runtime::hook( 'threshold' ), static fn(): int => 20 );
+		add_filter(
+			Runtime::hook( 'background_note' ),
+			static fn( string $note, string $export, array $run ): string => [] === $run ? $note : sprintf( '%s: %d rows for user %d', $export, $run['total'], $run['user'] ),
+			10,
+			3
+		);
+
+		$small = $this->start( $this->numbers( 20 ) );
+		$big   = $this->start( $this->numbers( 21 ) );
+
+		$this->assertSame( '', $small->describe()['note'] );
+		$this->assertSame( 'numbers: 21 rows for user ' . $big->user(), $big->describe()['note'] );
+	}
+
+	/**
 	 * Asked for, it goes to the background whatever its size, noted as
 	 * wanting to be told.
 	 */

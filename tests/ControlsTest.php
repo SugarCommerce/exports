@@ -55,6 +55,22 @@ final class ControlsTest extends TestCase {
 	}
 
 	/**
+	 * A plugin that decides for itself offers no choice: the background is
+	 * still there, for an export over the threshold.
+	 */
+	public function test_a_plugin_can_leave_the_choice_out(): void {
+		$this->queue();
+		$this->numbers( 5 );
+
+		add_filter( 'sugarcommerce_exports_background_choice', static fn( bool $choice, string $export ): bool => 'numbers' !== $export, 10, 2 );
+
+		$html = Controls::html( 'numbers' );
+
+		$this->assertStringContainsString( 'data-background="1"', $html );
+		$this->assertStringNotContainsString( 'sugarcommerce-exports-background-input', $html );
+	}
+
+	/**
 	 * Nothing for somebody who may not have it, or an export nobody
 	 * registered.
 	 */

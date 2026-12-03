@@ -137,7 +137,9 @@ An export goes to the background when it has more rows than the threshold
 (`sugarcommerce_exports_threshold`, 100,000 unless filtered), or when the
 person ticks the choice under the card (its words are
 `sugarcommerce_exports_background_label`; "Email me when it’s ready" for a
-plugin that sends one). The page can be closed. While it is open it asks
+plugin that sends one). A plugin that would rather decide for the person
+leaves the choice out (`sugarcommerce_exports_background_choice`, false),
+and then only the threshold sends one there. The page can be closed. While it is open it asks
 every five seconds how far the export has got and shows it, with Cancel.
 One background export a person an export: asked again while one runs, the
 running one is handed back.
@@ -178,7 +180,11 @@ add_action( 'sugarcommerce_exports_ready', function ( array $ready, Export $expo
 `$ready` has `export`, `title`, `user`, `mode`, `notify` (whether they asked
 to be told), `rows`, `bytes`, `summary` ("508,738 rows, 96 MB"), `file` (the
 path on disk), `filename`, `url`, `expires` and `until` ("The link works
-until 9 December 2026."). The same shape, without `file`, goes to
+until 9 December 2026."), and `note`: for a run in the background, what the
+page says under its bar -- `sugarcommerce_exports_background_note`, asked
+with the export and the run's `title`, `total` and `user`, so it can say
+"This one's big (48,213 orders), so we'll email it to you" -- and '' for one
+the browser writes. The same shape, without `file`, goes to
 `sugarcommerce_exports_started`, `_downloaded`, `_cancelled` and `_failed`,
 for a plugin's audit trail.
 

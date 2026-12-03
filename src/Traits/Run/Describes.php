@@ -13,6 +13,7 @@ declare( strict_types=1 );
 namespace SugarCommerce\Exports\Traits\Run;
 
 use SugarCommerce\Exports\Download;
+use SugarCommerce\Exports\Utils\Runtime;
 
 /**
  * What a run is said to be, to the page and to the hooks: how far it has
@@ -134,7 +135,35 @@ trait Describes {
 			'until'    => $ready ? self::until( $this->expires() ) : '',
 			'url'      => $ready ? Download::url( $this ) : '',
 			'error'    => $this->error(),
+			'note'     => $this->background_note(),
 		];
+	}
+
+	/**
+	 * What is said under the bar of a run written in the background: the
+	 * plugin's words for this one, which can say how big it is and who
+	 * will be told. '' for a run the browser writes.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string
+	 */
+	public function background_note(): string {
+		if ( self::BACKGROUND !== $this->mode() ) {
+			return '';
+		}
+
+		/** This filter is documented in src/Controls.php */
+		return (string) apply_filters(
+			Runtime::hook( 'background_note' ),
+			__( 'This carries on if you close the page.', 'sugarcommerce' ),
+			$this->export(),
+			[
+				'title' => $this->title(),
+				'total' => $this->total(),
+				'user'  => $this->user(),
+			]
+		);
 	}
 
 	/**

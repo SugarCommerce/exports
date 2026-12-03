@@ -362,6 +362,29 @@ describe( 'an export in the background', () => {
 		expect( apiFetch.asked ).toHaveLength( 3 );
 	} );
 
+	test( 'sent there by the site, unasked, it says what the site says about it', async () => {
+		const box = draw();
+		const apiFetch = site( {
+			start: [
+				background( {
+					progress: 'Exporting 0 / 48,213',
+					note: 'This one’s big (48,213 orders), so we’ll email it to you.',
+				} ),
+			],
+			status: [ background() ],
+		} );
+
+		setupControls( box, { apiFetch, ...page, every: 5000 } );
+		box.querySelector( '.sugarcommerce-exports-start' ).click();
+		await settle();
+
+		expect( apiFetch.asked[ 0 ].body.background ).toBe( false );
+		expect( shows( box ) ).toMatchObject( { note: true, cancel: true } );
+		expect(
+			box.querySelector( '.sugarcommerce-exports-note' ).textContent
+		).toBe( 'This one’s big (48,213 orders), so we’ll email it to you.' );
+	} );
+
 	test( 'a run already going when the page opens is followed', async () => {
 		const box = draw( {
 			background: true,

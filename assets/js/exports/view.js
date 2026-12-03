@@ -121,6 +121,13 @@ export function createView( box ) {
 			shown( parts.choice, false );
 			shown( parts.note, run.mode === 'background' );
 			shown( parts.cancel, true );
+
+			// The site's words for this run -- how big it is, who will be
+			// told -- in place of the line drawn before there was one.
+			if ( run.note ) {
+				text( parts.note, run.note );
+			}
+
 			box.classList.add( 'is-running' );
 			width( run.percent );
 			text( parts.label, run.progress || '' );

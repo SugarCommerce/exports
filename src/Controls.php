@@ -127,7 +127,7 @@ final class Controls {
 
 		$html .= '<p class="sugarcommerce-exports-error" role="alert" hidden></p>';
 
-		if ( $background ) {
+		if ( $background && self::choice( $export ) ) {
 			$html .= '<label class="sugarcommerce-exports-background">'
 				. '<input type="checkbox" class="sugarcommerce-exports-background-input"> '
 				. esc_html( self::label( $export ) )
@@ -142,6 +142,31 @@ final class Controls {
 			. '</div>';
 
 		return $html . '</div>';
+	}
+
+	/**
+	 * Whether the person is offered the choice of the background.
+	 *
+	 * Offered unless the plugin says otherwise. A plugin that decides for
+	 * itself -- by the count, against the threshold -- says no here, and
+	 * nobody is asked a question the site can answer.
+	 *
+	 * @param Export $export The export.
+	 *
+	 * @return bool
+	 */
+	private static function choice( Export $export ): bool {
+		/**
+		 * Filters whether the controls offer the choice of writing an
+		 * export in the background. Without it, an export goes there only
+		 * when it has more rows than the threshold.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param bool   $choice Whether to offer it. True.
+		 * @param string $export The export's identifier.
+		 */
+		return (bool) apply_filters( Runtime::hook( 'background_choice' ), true, $export->id() );
 	}
 
 	/**
@@ -179,9 +204,16 @@ final class Controls {
 		 *
 		 * @since 1.0.0
 		 *
-		 * @param string $note   The words.
-		 * @param string $export The export's identifier.
+		 * Asked again for each run in the background (Run::describe()'s
+		 * `note`), with what is known about it, so the words can say how
+		 * big it is and where the link will go; here, before any run, with
+		 * nothing.
+		 *
+		 * @param string               $note   The words.
+		 * @param string               $export The export's identifier.
+		 * @param array<string, mixed> $run    The run's `title`, `total`
+		 *                                     and `user`; empty before one.
 		 */
-		return (string) apply_filters( Runtime::hook( 'background_note' ), __( 'This carries on if you close the page.', 'sugarcommerce' ), $export->id() );
+		return (string) apply_filters( Runtime::hook( 'background_note' ), __( 'This carries on if you close the page.', 'sugarcommerce' ), $export->id(), [] );
 	}
 }
