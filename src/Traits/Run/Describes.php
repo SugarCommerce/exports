@@ -167,8 +167,8 @@ trait Describes {
 	}
 
 	/**
-	 * "Works until 9 December": when the link stops, as the site writes a
-	 * date.
+	 * "The link works once, until 9 December 14:30": when the link stops,
+	 * as the site writes a date and a time.
 	 *
 	 * @param int $expires A Unix time.
 	 *
@@ -176,9 +176,9 @@ trait Describes {
 	 */
 	private static function until( int $expires ): string {
 		return sprintf(
-			/* translators: %s: a date, as the site writes dates. */
-			__( 'The link works until %s.', 'sugarcommerce' ),
-			wp_date( (string) get_option( 'date_format', 'j F Y' ), $expires )
+			/* translators: %s: a date and time, as the site writes them. */
+			__( 'The link works once, until %s.', 'sugarcommerce' ),
+			wp_date( get_option( 'date_format', 'j F Y' ) . ' ' . get_option( 'time_format', 'H:i' ), $expires )
 		);
 	}
 }

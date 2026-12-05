@@ -27,13 +27,16 @@ use WP_Error;
  * in and brought back.
  *
  * The link is signed, and the signature covers the run, the export, the
- * person it was made for and when it stops working -- so it cannot be
- * moved to another run, handed to a colleague, or made to last longer.
- * Then everything the signature promised is checked again anyway: that the
- * person is signed in, that the run is theirs, that they still have the
- * export's capability, and that the file is inside the guarded folder.
+ * person it was made for and when it stops working -- a day at most -- so
+ * it cannot be moved to another run, handed to a colleague, or made to
+ * last longer. Then everything the signature promised is checked again
+ * anyway: that the person is signed in, that the run is theirs, that they
+ * still have the export's capability, and that the file is inside the
+ * guarded folder.
  *
- * The file is read off disk and streamed. It is never at a URL of its own.
+ * The file is read off disk and streamed, and deleted once it has been sent
+ * in full: a link works once. It is never at a URL anybody knows -- the
+ * link carries the run's token, and the file has a random name of its own.
  *
  * @since 1.0.0
  */
@@ -154,7 +157,7 @@ final class Download {
 		}
 
 		// Asked again now, not when the link was made: a role taken away
-		// in the week since takes the file away with it.
+		// since takes the file away with it.
 		if ( ! $export->is_permitted() ) {
 			return new WP_Error( 'export_forbidden', __( 'You are not allowed to download this export.', 'sugarcommerce' ), [ 'status' => 403 ] );
 		}
@@ -200,10 +203,9 @@ final class Download {
 	/**
 	 * Record the download and send the file.
 	 *
-	 * A file written by the browser is the browser's to take once: it is
-	 * deleted as soon as it has been sent, as it always was. One written in
-	 * the background stays until its link expires, because the link went
-	 * to an inbox and may be followed again.
+	 * Once it has gone out in full it is deleted, with what was known about
+	 * it, whoever wrote it: the browser or the background. A download cut
+	 * off part way leaves it for another try, until its link expires.
 	 *
 	 * @since 1.0.0
 	 *
@@ -223,11 +225,33 @@ final class Download {
 		 */
 		do_action( Runtime::hook( 'downloaded' ), $run->describe(), $export );
 
-		self::send( $run );
-
-		if ( ! $run->is_background() ) {
+		if ( self::send( $run ) ) {
 			$run->delete();
 		}
+	}
+
+	/**
+	 * The headers the file is sent with.
+	 *
+	 * Never kept by a browser or a proxy, always saved rather than shown,
+	 * and never read as anything but a CSV.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param Run $run  The run.
+	 * @param int $size How many bytes it is.
+	 *
+	 * @return array<string, string> Header => value.
+	 */
+	public static function headers( Run $run, int $size ): array {
+		return [
+			'Cache-Control'          => 'no-store, no-cache, must-revalidate, max-age=0, private',
+			'Pragma'                 => 'no-cache',
+			'Content-Type'           => 'text/csv; charset=utf-8',
+			'Content-Disposition'    => ContentDisposition::attachment( $run->filename() ),
+			'Content-Length'         => (string) $size,
+			'X-Content-Type-Options' => 'nosniff',
+		];
 	}
 
 	/**
@@ -237,23 +261,31 @@ final class Download {
 	 *
 	 * @param Run $run The run.
 	 *
-	 * @return void
+	 * @return bool Whether all of it went out.
 	 */
-	public static function send( Run $run ): void {
-		$path = (string) Files::inside( $run->file() );
+	public static function send( Run $run ): bool {
+		$path = Files::inside( $run->file() );
+
+		if ( null === $path ) {
+			return false;
+		}
+
+		$size = (int) filesize( $path );
 
 		if ( ! headers_sent() ) {
-			// Core's no-cache headers: a customer list is not for a proxy
-			// to keep.
+			// Core's no-cache headers first, then this file's own, which
+			// replace any of the same name.
 			nocache_headers();
-			header( 'Content-Type: text/csv; charset=utf-8' );
-			header( 'Content-Disposition: ' . ContentDisposition::attachment( $run->filename() ) );
-			header( 'Content-Length: ' . (string) filesize( $path ) );
-			header( 'X-Content-Type-Options: nosniff' );
+
+			foreach ( self::headers( $run, $size ) as $name => $value ) {
+				header( $name . ': ' . $value );
+			}
 		}
 
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- streamed as it is read; WP_Filesystem would hold the whole export in memory first. Checked to be inside the guarded folder.
-		readfile( $path );
+		$sent = readfile( $path );
+
+		return $size === $sent && 0 === connection_aborted();
 	}
 
 	/**

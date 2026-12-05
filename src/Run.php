@@ -14,23 +14,27 @@ namespace SugarCommerce\Exports;
 
 use SugarCommerce\Exports\Traits\Run\Changes;
 use SugarCommerce\Exports\Traits\Run\Describes;
+use SugarCommerce\Exports\Traits\Run\Stored;
 use WP_Error;
 
 /**
  * One export being written, or written: whose it is, how far it has got and
  * where the next batch starts.
  *
- * Kept beside its file, as `{token}.json` in the same guarded folder, rather
+ * Kept beside its file, as `{name}.json` in the same guarded folder, rather
  * than in a transient. A transient on a site with an object cache lives in
  * memory and can be evicted under pressure, and a background export half
- * way through half a million rows, or a link emailed for a week, cannot be
- * forgotten because the cache was busy. Kept as a file, the clear-out is
- * one listing of one folder, and a run's state and its rows go together.
+ * way through half a million rows cannot be forgotten because the cache was
+ * busy. Kept as a file, the clear-out is one listing of one folder, and a
+ * run's state and its rows go together.
  *
- * The token is a UUID and is the only name either file has. It is not a
- * password -- every request is also checked against the person who started
- * the run and the export's capability -- but it does mean the folder cannot
- * be walked.
+ * Two names, which have nothing to do with each other. The token is a UUID
+ * that the page, the REST routes and the download link use. The files are
+ * named by 32 random letters and digits of their own, and only an option
+ * on this site (`{key}_run_{token}`, not autoloaded) says which files are
+ * which token's. Knowing a link -- from an email, a browser's history or a
+ * proxy's log -- tells nobody where the file is, so a server that ignores
+ * the folder's .htaccess (nginx) still has nothing at a URL anybody knows.
  *
  * @since 1.0.0
  */
@@ -38,6 +42,7 @@ final class Run {
 
 	use Changes;
 	use Describes;
+	use Stored;
 
 	/**
 	 * Being written.
@@ -82,6 +87,14 @@ final class Run {
 	public const string TOKEN = '/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/';
 
 	/**
+	 * What a stored file's name looks like, without its extension:
+	 * wp_generate_password( 32, false ).
+	 *
+	 * @since 1.0.0
+	 */
+	public const string NAME = '/^[A-Za-z0-9]{32}$/';
+
+	/**
 	 * What is known about it.
 	 *
 	 * @var array<string, mixed>
@@ -97,6 +110,7 @@ final class Run {
 		$this->state = array_merge(
 			[
 				'token'    => '',
+				'name'     => '',
 				'export'   => '',
 				'title'    => '',
 				'user'     => 0,
@@ -146,6 +160,7 @@ final class Run {
 		$run = new self(
 			[
 				'token'    => wp_generate_uuid4(),
+				'name'     => wp_generate_password( 32, false, false ),
 				'export'   => $export->id(),
 				'title'    => $export->title(),
 				'user'     => $user,
@@ -162,85 +177,13 @@ final class Run {
 			]
 		);
 
-		if ( ! $run->save( true ) ) {
+		if ( ! $run->save( true ) || ! update_option( self::index( $run->token() ), $run->name(), false ) ) {
+			$run->delete();
+
 			return new WP_Error( 'export_not_saved', __( 'The export could not be started: its folder cannot be written to.', 'sugarcommerce' ), [ 'status' => 500 ] );
 		}
 
 		return $run;
-	}
-
-	/**
-	 * One that is already running, or written.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param string $token Its token.
-	 *
-	 * @return self|null Null when there is no such run, or never was.
-	 */
-	public static function find( string $token ): ?self {
-		if ( 1 !== preg_match( self::TOKEN, $token ) ) {
-			return null;
-		}
-
-		$path = Files::path( $token, 'json' );
-
-		if ( ! is_file( $path ) ) {
-			return null;
-		}
-
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a file in this library's own folder, named by a token checked above; WP_Filesystem would need credentials an Action Scheduler run has no way to ask for.
-		$state = json_decode( (string) file_get_contents( $path ), true );
-
-		if ( ! is_array( $state ) || ( $state['token'] ?? '' ) !== $token ) {
-			return null;
-		}
-
-		return new self( $state );
-	}
-
-	/**
-	 * Keep what is known about it.
-	 *
-	 * A run's state is only ever created once. Saving one whose state has
-	 * gone -- cancelled while a batch was being written, cleared out while a
-	 * background chunk ran -- writes nothing and says so, so the batch that
-	 * finishes after a cancel does not bring the run back to life.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param bool $create Whether this is the first time.
-	 *
-	 * @return bool
-	 */
-	public function save( bool $create = false ): bool {
-		$path = Files::path( $this->token(), 'json' );
-
-		if ( ! $create && ! is_file( $path ) ) {
-			return false;
-		}
-
-		$this->state['touched'] = time();
-
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- a few hundred bytes into this library's own guarded folder, from REST and Action Scheduler, where WP_Filesystem cannot ask for credentials.
-		return false !== file_put_contents( $path, (string) wp_json_encode( $this->state ), LOCK_EX );
-	}
-
-	/**
-	 * Throw it away: its rows and what is known about it.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @return void
-	 */
-	public function delete(): void {
-		foreach ( [ 'csv', 'json' ] as $extension ) {
-			$path = Files::path( $this->token(), $extension );
-
-			if ( is_file( $path ) ) {
-				wp_delete_file( $path );
-			}
-		}
 	}
 
 	/**
@@ -252,6 +195,18 @@ final class Run {
 	 */
 	public function token(): string {
 		return (string) $this->state['token'];
+	}
+
+	/**
+	 * The name its files are stored under, without an extension: random,
+	 * and unrelated to the token.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string
+	 */
+	public function name(): string {
+		return (string) $this->state['name'];
 	}
 
 	/**
@@ -474,7 +429,7 @@ final class Run {
 	 * @return string
 	 */
 	public function file(): string {
-		return Files::path( $this->token() );
+		return Files::path( $this->name() );
 	}
 
 	/**

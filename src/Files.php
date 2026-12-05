@@ -25,12 +25,14 @@ use WP_Error;
  * the address it came from. It is written to a folder of its own under
  * uploads that sugarcommerce/storage guards -- an .htaccess that refuses
  * everything, index files, and the rules an nginx site needs to be told
- * about -- under a name nobody can guess, and is only ever handed over by
+ * about -- under a random name that nothing outside the site knows (not
+ * even the download link; see Run), and is only ever handed over by
  * Download, which reads it off disk for a person it has checked.
  *
- * Nothing is kept longer than it is wanted. A file a browser stopped writing
- * is gone the next day; a finished one is gone when its link stops working.
- * The clear-out runs daily on WP-Cron, not on Action Scheduler, so a plugin
+ * Nothing is kept longer than it is wanted. A finished file is deleted once
+ * it has been downloaded, and otherwise when its link stops working, a day
+ * at most; a file a browser stopped writing is gone the next day. The
+ * clear-out runs daily on WP-Cron, not on Action Scheduler, so a plugin
  * without the background still has its abandoned files removed.
  *
  * @since 1.0.0
@@ -47,6 +49,10 @@ final class Files {
 	/**
 	 * The folder, as sugarcommerce/storage keeps it.
 	 *
+	 * Registered with storage, so its guard files are written on
+	 * `admin_init` with every other protected folder's, and a plugin that
+	 * checks its folders (`Folders::all()`) checks this one too.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @return Folder
@@ -57,9 +63,11 @@ final class Files {
 		return Folders::get( $id ) ?? Folders::register(
 			$id,
 			[
-				// One flat folder: a file lives a week at most, and the
+				'auto_protect' => true,
+
+				// One flat folder: a file lives a day at most, and the
 				// clear-out reads it in one listing.
-				'dated' => false,
+				'dated'        => false,
 			]
 		) ?? new Folder( $id );
 	}
@@ -91,13 +99,14 @@ final class Files {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string $token     The run.
+	 * @param string $name      The run's stored name (Run::name()), never
+	 *                          its token.
 	 * @param string $extension `csv` for the file, `json` for its state.
 	 *
 	 * @return string
 	 */
-	public static function path( string $token, string $extension = 'csv' ): string {
-		return trailingslashit( self::folder()->path() ) . $token . '.' . $extension;
+	public static function path( string $name, string $extension = 'csv' ): string {
+		return trailingslashit( self::folder()->path() ) . $name . '.' . $extension;
 	}
 
 	/**
@@ -122,8 +131,8 @@ final class Files {
 	 *
 	 * An unfinished file -- a browser closed half way, a background run that
 	 * gave up -- once nothing has been written to it for a day; a finished
-	 * one once its link has expired; a file with nothing known about it,
-	 * after a day. Daily, on WP-Cron.
+	 * one nobody downloaded once its link has expired; a file with nothing
+	 * known about it, after a day. Daily, on WP-Cron.
 	 *
 	 * @since 1.0.0
 	 *
@@ -155,9 +164,17 @@ final class Files {
 		$removed = 0;
 
 		foreach ( (array) glob( trailingslashit( $directory ) . '*.json' ) as $state ) {
-			$run = Run::find( basename( (string) $state, '.json' ) );
+			$run = Run::read( basename( (string) $state, '.json' ) );
 
 			if ( null === $run ) {
+				// Not a run's: written by an older copy of this library, or
+				// by hand. Gone after a day like any other stray.
+				if ( (int) filemtime( (string) $state ) <= $now - self::UNFINISHED ) {
+					wp_delete_file( (string) $state );
+
+					++$removed;
+				}
+
 				continue;
 			}
 

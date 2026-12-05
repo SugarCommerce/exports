@@ -152,7 +152,7 @@ final class Export {
 	 *
 	 * Asked on every request -- the start, each batch, the cancel, the
 	 * download -- and not only where the button is drawn. A link in an email
-	 * is opened by whoever has the email, a week later, after their role may
+	 * is opened by whoever has the email, hours later, after their role may
 	 * have changed.
 	 *
 	 * @since 1.0.0

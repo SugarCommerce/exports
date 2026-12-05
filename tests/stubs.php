@@ -42,6 +42,7 @@ function ex_reset(): void {
 
 	$GLOBALS['ex_uploads']   = sys_get_temp_dir() . '/sugarcommerce-exports-' . getmypid() . '-' . bin2hex( random_bytes( 4 ) );
 	$GLOBALS['ex_options']   = [];
+	$GLOBALS['ex_autoload']  = [];
 	$GLOBALS['ex_user_meta'] = [];
 	$GLOBALS['ex_hooks']     = [];
 	$GLOBALS['ex_fired']     = [];
@@ -191,9 +192,20 @@ if ( ! function_exists( 'get_option' ) ) {
 
 if ( ! function_exists( 'update_option' ) ) {
 	function update_option( $name, $value, $autoload = null ) {
-		$GLOBALS['ex_options'][ $name ] = $value;
+		$GLOBALS['ex_options'][ $name ]  = $value;
+		$GLOBALS['ex_autoload'][ $name ] = $autoload;
 
 		return true;
+	}
+}
+
+if ( ! function_exists( 'delete_option' ) ) {
+	function delete_option( $name ) {
+		$found = array_key_exists( $name, $GLOBALS['ex_options'] );
+
+		unset( $GLOBALS['ex_options'][ $name ], $GLOBALS['ex_autoload'][ $name ] );
+
+		return $found;
 	}
 }
 
@@ -331,6 +343,19 @@ if ( ! function_exists( 'wp_generate_uuid4' ) ) {
 			wp_rand( 0, 0xffff ),
 			wp_rand( 0, 0xffff )
 		);
+	}
+}
+
+if ( ! function_exists( 'wp_generate_password' ) ) {
+	function wp_generate_password( $length = 12, $special_chars = true, $extra_special_chars = false ) {
+		$chars    = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+		$password = '';
+
+		for ( $i = 0; $i < $length; $i++ ) {
+			$password .= $chars[ random_int( 0, strlen( $chars ) - 1 ) ];
+		}
+
+		return $password;
 	}
 }
 

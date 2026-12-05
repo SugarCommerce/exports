@@ -10,12 +10,13 @@ declare( strict_types=1 );
 namespace SugarCommerce\Exports\Tests;
 
 use SugarCommerce\Exports\Download;
+use SugarCommerce\Exports\Files;
 use SugarCommerce\Exports\Run;
 use SugarCommerce\Exports\Utils\Runtime;
 
 /**
- * The link is signed for one run, one export, one person and one week, and
- * is checked again when it is followed.
+ * The link is signed for one run, one export, one person and one day, is
+ * checked again when it is followed, and works once.
  */
 final class DownloadTest extends TestCase {
 
@@ -77,11 +78,12 @@ final class DownloadTest extends TestCase {
 	}
 
 	/**
-	 * After a week it has expired.
+	 * After a day it has expired.
 	 */
-	public function test_the_link_expires_after_a_week(): void {
+	public function test_the_link_expires_after_a_day(): void {
 		[ $run, $query ] = $this->link();
 
+		$this->assertLessThanOrEqual( time() + DAY_IN_SECONDS, $run->expires() );
 		$this->assertIsArray( Download::check( $query, $run->expires() - 60 ) );
 
 		$expired = Download::check( $query, $run->expires() + 1 );
@@ -107,8 +109,7 @@ final class DownloadTest extends TestCase {
 	}
 
 	/**
-	 * Following it records the download, sends the file, and -- for a file
-	 * the browser wrote -- deletes it.
+	 * Following it records the download, sends the file, and deletes it.
 	 */
 	public function test_following_it_records_and_streams_the_file(): void {
 		[ $run, $query ] = $this->link();
@@ -126,6 +127,64 @@ final class DownloadTest extends TestCase {
 		$this->assertSame( $run->token(), $this->fired( 'downloaded' )[0][0]['token'] );
 		$this->assertFileDoesNotExist( $run->file(), 'A browser export is the browser’s to take once.' );
 		$this->assertSame( 'export_gone', Download::check( $query )->get_error_code() );
+	}
+
+	/**
+	 * One written in the background, whose link went to an inbox, is
+	 * deleted too once it has been downloaded: the link works once.
+	 */
+	public function test_a_background_export_is_deleted_once_downloaded(): void {
+		$this->queue();
+
+		$export = $this->numbers( 5 );
+		$run    = $this->finish( $this->start( $export, true ), $export );
+
+		$this->assertTrue( $run->is_background() );
+
+		parse_str( (string) wp_parse_url_query( Download::url( $run ) ), $query );
+
+		$state              = Files::path( $run->name(), 'json' );
+		[ $found, $export ] = Download::check( $query );
+
+		ob_start();
+		Download::deliver( $found, $export );
+		ob_end_clean();
+
+		$this->assertFileDoesNotExist( $run->file() );
+		$this->assertFileDoesNotExist( $state );
+		$this->assertArrayNotHasKey( Run::index( $run->token() ), $GLOBALS['ex_options'] );
+		$this->assertSame( 'export_gone', Download::check( $query )->get_error_code() );
+	}
+
+	/**
+	 * The file is never cached, always saved rather than shown, and never
+	 * read as anything but a CSV.
+	 */
+	public function test_the_file_is_sent_as_an_attachment_nobody_keeps(): void {
+		[ $run ] = $this->link();
+
+		$headers = Download::headers( $run, 120 );
+
+		$this->assertStringContainsString( 'no-store', $headers['Cache-Control'] );
+		$this->assertStringContainsString( 'private', $headers['Cache-Control'] );
+		$this->assertStringStartsWith( 'attachment;', $headers['Content-Disposition'] );
+		$this->assertSame( 'nosniff', $headers['X-Content-Type-Options'] );
+		$this->assertSame( 'text/csv; charset=utf-8', $headers['Content-Type'] );
+		$this->assertSame( '120', $headers['Content-Length'] );
+	}
+
+	/**
+	 * The link carries the run's token, never the file's name: knowing the
+	 * link says nothing about where the file is.
+	 */
+	public function test_the_link_does_not_name_the_file(): void {
+		[ $run ] = $this->link();
+
+		$url = Download::url( $run );
+
+		$this->assertStringNotContainsString( $run->name(), $url );
+		$this->assertStringNotContainsString( $run->token(), basename( $run->file() ) );
+		$this->assertStringContainsString( 'admin-post.php', $url );
 	}
 
 	/**

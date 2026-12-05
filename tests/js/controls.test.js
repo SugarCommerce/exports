@@ -311,7 +311,7 @@ describe( 'an export in the background', () => {
 					status: 'ready',
 					percent: 100,
 					summary: '508,738 rows, 96 MB',
-					until: 'The link works until 9 December 2026.',
+					until: 'The link works once, until 9 December 2026 14:30.',
 					url: 'https://example.test/wp-admin/admin-post.php?signed',
 				} ),
 			],

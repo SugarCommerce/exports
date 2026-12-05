@@ -3,7 +3,7 @@
 CSV exports that do not time out: written a batch at a time from the
 browser, with a bar and a Cancel button, or in the background on Action
 Scheduler when the file is too big to wait for -- and handed over through a
-signed link that works for the person who asked, for a week.
+signed link that works once, for the person who asked, for a day at most.
 
 ## What it does
 
@@ -30,8 +30,8 @@ link, and the plugin decides whether that is an email, a notice, or nothing.
 * Warn before a page writing an export is left, and cancel it if it is left anyway
 * Write a big export in the background on Action Scheduler, a chunk an action, resuming exactly where an action died
 * Follow a background export's progress on the page, and close the page if you like
-* Hand the file over through a signed link, for one person, for a week
-* Clear out files nobody finished after a day, and finished ones when their link expires
+* Hand the file over through a signed link, for one person, once, within a day
+* Delete a file once it has been downloaded; clear out files nobody finished after a day, and finished ones nobody downloaded when their link expires
 * Defuse every cell a spreadsheet would run as a formula
 
 ## Installation
@@ -200,23 +200,35 @@ person and when it stops working -- so it cannot be moved to another run,
 forwarded, or made to last longer. Following it is checked again in full:
 signed in, the link's own person, not expired, the run there and finished,
 the export still registered and the person still holding its capability,
-the file inside the guarded folder. The file is read off disk and streamed.
-It is never at a URL of its own.
+the file inside the guarded folder. The file is read off disk and streamed
+with `Cache-Control: no-store`, as an attachment, with
+`X-Content-Type-Options: nosniff`, and deleted once it has gone out in full:
+a link works once.
 
-Links work for a week (`sugarcommerce_exports_lifetime`, in seconds).
+Links work for a day (`sugarcommerce_exports_lifetime`, in seconds; it can
+make that shorter, down to an hour, never longer).
 
 ## Files
 
-The files are in a folder of their own under uploads, registered with
-`sugarcommerce/storage` -- an .htaccess that refuses everything, index files,
-and `Folders::server_rules()` for an nginx site -- named by a UUID, beside a
-`{token}.json` of what is known about the run. A file rather than a
-transient: a transient on a site with an object cache can be evicted, and a
-background export half way through, or a link emailed for a week, cannot be
+The files are in a folder of their own under uploads (`{key}`, so
+`uploads/sugarcommerce_exports/` unprefixed), registered with
+`sugarcommerce/storage` as soon as an export is -- an .htaccess that refuses
+everything, index files, and `Folders::server_rules()` for an nginx site --
+so a plugin that checks `Folders::all()` checks it too.
+
+A run's rows and what is known about it are `{name}.csv` and `{name}.json`,
+where the name is 32 random letters and digits, made for the run and
+unrelated to its token. The token is what the page and the link carry; only
+an option on the site (`{key}_run_{token}`, not autoloaded) says which name
+is whose. A link that leaks says nothing about where the file is, so a
+server that ignores .htaccess still has nothing at a URL anybody knows. A
+state file rather than a transient: a transient on a site with an object
+cache can be evicted, and a background export half way through cannot be
 forgotten because the cache was busy.
 
 A daily WP-Cron job removes a run nobody has written to for a day, a
-finished one once its link has expired, and a stray file after a day.
+finished one nobody downloaded once its link has expired, and a stray file
+after a day.
 
 ## Two plugins, one library
 

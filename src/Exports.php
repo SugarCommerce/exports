@@ -286,25 +286,31 @@ final class Exports {
 	}
 
 	/**
-	 * How long a finished export's link works.
+	 * How long a finished export's link works, if nobody downloads it first.
+	 *
+	 * A day, or less: an export is a whole customer list, and it is kept on
+	 * disk only for as long as its link might be followed.
 	 *
 	 * @since 1.0.0
 	 *
 	 * @param Export $export The export.
 	 *
-	 * @return int Seconds.
+	 * @return int Seconds, between an hour and a day.
 	 */
 	public static function lifetime( Export $export ): int {
 		/**
 		 * Filters how long a finished export's download link works, and so
-		 * how long its file is kept.
+		 * how long its file is kept when nobody downloads it. It can be made
+		 * shorter than a day, down to an hour, never longer.
 		 *
 		 * @since 1.0.0
 		 *
-		 * @param int    $seconds A week, unless this says otherwise.
+		 * @param int    $seconds A day, unless this says otherwise.
 		 * @param string $export  The export's identifier.
 		 */
-		return max( HOUR_IN_SECONDS, (int) apply_filters( Runtime::hook( 'lifetime' ), 7 * DAY_IN_SECONDS, $export->id() ) );
+		$seconds = (int) apply_filters( Runtime::hook( 'lifetime' ), DAY_IN_SECONDS, $export->id() );
+
+		return min( DAY_IN_SECONDS, max( HOUR_IN_SECONDS, $seconds ) );
 	}
 
 	/**
@@ -321,6 +327,11 @@ final class Exports {
 
 		Controller::boot();
 		Download::boot();
+
+		// Registered now, not when the first file is written, so the
+		// folder is guarded on admin_init and is among the folders a
+		// plugin checks (Folders::all()) from the first request.
+		Files::folder();
 
 		add_action( Runtime::hook( 'chunk' ), [ Chunk::class, 'run' ] );
 

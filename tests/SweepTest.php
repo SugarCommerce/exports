@@ -15,7 +15,7 @@ use SugarCommerce\Exports\Run;
 
 /**
  * A file nobody finished goes after a day; a finished one when its link
- * expires; nothing sooner.
+ * expires, a day at most; nothing sooner.
  */
 final class SweepTest extends TestCase {
 
@@ -37,34 +37,67 @@ final class SweepTest extends TestCase {
 	}
 
 	/**
-	 * A finished file is kept until its link expires -- a week, unless the
-	 * filter says -- then removed.
+	 * A finished file nobody downloaded is kept until its link expires --
+	 * a day -- then removed, with its state and the option that named it.
 	 */
 	public function test_a_finished_export_goes_when_its_link_expires(): void {
 		$export = $this->numbers( 5 );
 		$run    = $this->finish( $this->start( $export ), $export );
 		$now    = time();
+		$state  = Files::path( $run->name(), 'json' );
 
-		$this->assertSame( $now + 7 * DAY_IN_SECONDS, $run->expires() );
-		$this->assertSame( 0, Files::sweep_at( $now + 6 * DAY_IN_SECONDS ) );
+		$this->assertSame( $now + DAY_IN_SECONDS, $run->expires() );
+		$this->assertSame( 0, Files::sweep_at( $now + DAY_IN_SECONDS - 60 ) );
 		$this->assertFileExists( $run->file() );
 
-		$this->assertSame( 1, Files::sweep_at( $now + 7 * DAY_IN_SECONDS + 1 ) );
+		$this->assertSame( 1, Files::sweep_at( $now + DAY_IN_SECONDS + 1 ) );
 		$this->assertFileDoesNotExist( $run->file() );
+		$this->assertFileDoesNotExist( $state );
+		$this->assertArrayNotHasKey( Run::index( $run->token() ), $GLOBALS['ex_options'] );
 	}
 
 	/**
-	 * The lifetime is a filter.
+	 * The lifetime is a filter, which can make it shorter -- to an hour --
+	 * but never longer than a day.
 	 */
-	public function test_the_lifetime_is_a_filter(): void {
-		add_filter( 'sugarcommerce_exports_lifetime', static fn(): int => 2 * DAY_IN_SECONDS );
-
+	public function test_the_lifetime_is_a_filter_up_to_a_day(): void {
 		$export = $this->numbers( 5 );
-		$run    = $this->finish( $this->start( $export ), $export );
 
-		$this->assertSame( 2 * DAY_IN_SECONDS, Exports::lifetime( $export ) );
-		$this->assertSame( 1, Files::sweep_at( time() + 2 * DAY_IN_SECONDS + 1 ) );
+		add_filter( 'sugarcommerce_exports_lifetime', static fn(): int => 2 * HOUR_IN_SECONDS );
+		$this->assertSame( 2 * HOUR_IN_SECONDS, Exports::lifetime( $export ) );
+
+		$run = $this->finish( $this->start( $export ), $export );
+
+		$this->assertSame( 1, Files::sweep_at( time() + 2 * HOUR_IN_SECONDS + 1 ) );
 		$this->assertFileDoesNotExist( $run->file() );
+
+		$GLOBALS['ex_hooks'] = [];
+		add_filter( 'sugarcommerce_exports_lifetime', static fn(): int => 7 * DAY_IN_SECONDS );
+		$this->assertSame( DAY_IN_SECONDS, Exports::lifetime( $export ), 'A week is cut to a day.' );
+
+		$GLOBALS['ex_hooks'] = [];
+		add_filter( 'sugarcommerce_exports_lifetime', static fn(): int => 60 );
+		$this->assertSame( HOUR_IN_SECONDS, Exports::lifetime( $export ), 'A minute is raised to an hour.' );
+	}
+
+	/**
+	 * A state file that is not a run's -- left by an older copy of the
+	 * library, named by its token -- goes after a day too.
+	 */
+	public function test_a_state_file_that_is_not_a_runs_goes_after_a_day(): void {
+		$this->numbers( 5 );
+
+		$directory = Files::directory();
+		$old       = $directory . '/2c1f8d4e-0000-4000-8000-000000000000.json';
+
+		file_put_contents( $old, '{"token":"2c1f8d4e-0000-4000-8000-000000000000","status":"ready"}' );
+
+		$this->assertSame( 0, Files::sweep(), 'Not before a day.' );
+
+		touch( $old, time() - DAY_IN_SECONDS - 60 );
+
+		$this->assertSame( 1, Files::sweep() );
+		$this->assertFileDoesNotExist( $old );
 	}
 
 	/**

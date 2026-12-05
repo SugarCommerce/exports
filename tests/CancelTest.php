@@ -31,13 +31,13 @@ final class CancelTest extends TestCase {
 		Runner::batch( $run, $export );
 
 		$this->assertFileExists( $run->file() );
-		$this->assertFileExists( Files::path( $run->token(), 'json' ) );
+		$this->assertFileExists( Files::path( $run->name(), 'json' ) );
 
 		$response = Controller::cancel( new WP_REST_Request( [ 'token' => $run->token() ] ) );
 
 		$this->assertSame( [ 'cancelled' => true ], $response->get_data() );
 		$this->assertFileDoesNotExist( $run->file() );
-		$this->assertFileDoesNotExist( Files::path( $run->token(), 'json' ) );
+		$this->assertFileDoesNotExist( Files::path( $run->name(), 'json' ) );
 		$this->assertNull( Run::find( $run->token() ) );
 		$this->assertCount( 1, $this->fired( 'cancelled' ) );
 		$this->assertSame( $run->token(), $this->fired( 'cancelled' )[0][0]['token'] );
@@ -58,7 +58,7 @@ final class CancelTest extends TestCase {
 
 		$this->assertSame( 'export_cancelled', $moved->get_error_code() );
 		$this->assertFileDoesNotExist( $run->file() );
-		$this->assertFileDoesNotExist( Files::path( $run->token(), 'json' ) );
+		$this->assertFileDoesNotExist( Files::path( $run->name(), 'json' ) );
 	}
 
 	/**
