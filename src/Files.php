@@ -47,6 +47,44 @@ final class Files {
 	public const int UNFINISHED = DAY_IN_SECONDS;
 
 	/**
+	 * Where the plugin wants the folder, and anything else it says of it.
+	 *
+	 * @var array<string, mixed>
+	 */
+	private static array $place = [];
+
+	/**
+	 * Put the folder where the plugin keeps its private files.
+	 *
+	 * Without this it is `uploads/{prefix}_sugarcommerce_exports/`, a
+	 * folder of its own named for the build. A plugin that keeps its
+	 * private folders under one guarded root says where, and which
+	 * registered folder covers it:
+	 *
+	 *     Files::locate( 'shop/private', 'exports', [ 'within' => 'shop_private' ] );
+	 *     // uploads/shop/private/exports/
+	 *
+	 * Called before the first export is registered, or again after: the
+	 * folder is registered afresh where it is now said to be.
+	 *
+	 * @since 1.1.0
+	 *
+	 * @param string               $base   Where under uploads, as a path.
+	 * @param string               $slug   The folder's own name in there.
+	 * @param array<string, mixed> $config Anything else storage is told of
+	 *                                     it, such as `within`.
+	 *
+	 * @return Folder
+	 */
+	public static function locate( string $base, string $slug = 'exports', array $config = [] ): Folder {
+		self::$place = array_merge( $config, [ 'path' => trim( $base, '/' ) . '/' . trim( $slug, '/' ) ] );
+
+		Folders::forget( Runtime::key() );
+
+		return self::folder();
+	}
+
+	/**
 	 * The folder, as sugarcommerce/storage keeps it.
 	 *
 	 * Registered with storage, so its guard files are written on
@@ -58,10 +96,9 @@ final class Files {
 	 * @return Folder
 	 */
 	public static function folder(): Folder {
-		$id = Runtime::key();
-
-		return Folders::get( $id ) ?? Folders::register(
-			$id,
+		$id     = Runtime::key();
+		$config = array_merge(
+			self::$place,
 			[
 				'auto_protect' => true,
 
@@ -69,7 +106,9 @@ final class Files {
 				// clear-out reads it in one listing.
 				'dated'        => false,
 			]
-		) ?? new Folder( $id );
+		);
+
+		return Folders::get( $id ) ?? Folders::register( $id, $config ) ?? new Folder( $id, $config );
 	}
 
 	/**

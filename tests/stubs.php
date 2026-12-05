@@ -60,6 +60,7 @@ function ex_reset(): void {
 
 	( new ReflectionProperty( SugarCommerce\Exports\Rest\Controller::class, 'booted' ) )->setValue( null, false );
 
+	( new ReflectionProperty( SugarCommerce\Exports\Files::class, 'place' ) )->setValue( null, [] );
 	SugarCommerce\Storage\Folders\Folders::forget();
 
 	$_GET = [];

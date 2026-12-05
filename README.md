@@ -216,6 +216,14 @@ The files are in a folder of their own under uploads (`{key}`, so
 everything, index files, and `Folders::server_rules()` for an nginx site --
 so a plugin that checks `Folders::all()` checks it too.
 
+A plugin that keeps its private files under one guarded root says where,
+with a base path and the folder's name, and which registered folder covers
+it; the files then go there, under that folder's .htaccess and nginx rule:
+
+```php
+Files::locate( 'shop/private', 'exports', [ 'within' => 'shop_private' ] ); // uploads/shop/private/exports/
+```
+
 A run's rows and what is known about it are `{name}.csv` and `{name}.json`,
 where the name is 32 random letters and digits, made for the run and
 unrelated to its token. The token is what the page and the link carry; only

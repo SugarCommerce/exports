@@ -111,4 +111,43 @@ final class StoredTest extends TestCase {
 		$this->assertFileExists( $folder->path() . '/index.php' );
 		$this->assertStringContainsString( 'Require all denied', (string) file_get_contents( $folder->path() . '/.htaccess' ) );
 	}
+
+	/**
+	 * Without being told, the folder is the build's own, directly under
+	 * uploads: Login Activity's copy keeps
+	 * `uploads/loginactivity_sugarcommerce_exports/`.
+	 */
+	public function test_the_folder_is_the_builds_own_by_default(): void {
+		$this->assertSame( Runtime::key(), Files::folder()->relative() );
+	}
+
+	/**
+	 * A plugin puts the folder under its own root, inside the folder that
+	 * guards it: index files of its own, the root's .htaccess, and the
+	 * files written there.
+	 */
+	public function test_a_plugin_says_where_the_folder_is(): void {
+		Folders::register(
+			'shop_private',
+			[
+				'path'  => 'shop/private',
+				'dated' => false,
+			]
+		);
+
+		$folder = Files::locate( 'shop/private/', 'exports', [ 'within' => 'shop_private' ] );
+
+		$this->assertSame( 'shop/private/exports', $folder->relative() );
+		$this->assertSame( $folder, Folders::get( Runtime::key() ), 'Registered where it now is.' );
+		$this->assertSame( 'shop_private', $folder->parent()?->id() );
+		$this->assertFalse( $folder->get( 'dated' ) );
+
+		$run = $this->finish( $this->start( $this->numbers( 5 ) ), $this->numbers( 5 ) );
+
+		$this->assertStringStartsWith( $folder->path() . '/', $run->file() );
+		$this->assertFileExists( $run->file() );
+		$this->assertFileExists( $folder->path() . '/index.php' );
+		$this->assertFileDoesNotExist( $folder->path() . '/.htaccess', 'The root refuses for it.' );
+		$this->assertFileExists( dirname( $folder->path() ) . '/.htaccess' );
+	}
 }
