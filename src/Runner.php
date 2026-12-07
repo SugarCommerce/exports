@@ -313,6 +313,7 @@ final class Runner {
 	 * @param string $token  The run.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	private static function remember( Export $export, int $user, string $token ): void {
 		$runs = array_filter( (array) get_user_meta( $user, Runtime::key( 'background' ), true ) );
@@ -330,6 +331,7 @@ final class Runner {
 	 * @param string $token  The run.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	private static function forget( Export $export, int $user, string $token ): void {
 		$runs = array_filter( (array) get_user_meta( $user, Runtime::key( 'background' ), true ) );
@@ -356,6 +358,7 @@ final class Runner {
 	 * @param int      $status The status, unless it has one.
 	 *
 	 * @return WP_Error
+	 * @since 1.0.0
 	 */
 	private static function status( WP_Error $error, int $status ): WP_Error {
 		$data = $error->get_error_data();

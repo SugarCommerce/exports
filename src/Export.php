@@ -341,6 +341,7 @@ final class Export {
 	 * @param Throwable $error What was thrown.
 	 *
 	 * @return WP_Error
+	 * @since 1.0.0
 	 */
 	private static function failure( Throwable $error ): WP_Error {
 		$debug = defined( 'WP_DEBUG' ) && WP_DEBUG && defined( 'WP_DEBUG_DISPLAY' ) && WP_DEBUG_DISPLAY;

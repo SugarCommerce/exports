@@ -331,6 +331,7 @@ final class Controller {
 	 * @param WP_REST_Request $request The request.
 	 *
 	 * @return array{0: Run, 1: Export}
+	 * @since 1.0.0
 	 */
 	private static function run( WP_REST_Request $request ): array {
 		$run = Run::find( (string) $request->get_param( 'token' ) );
@@ -342,6 +343,7 @@ final class Controller {
 	 * The answer for a run or export that is not there, or not theirs.
 	 *
 	 * @return WP_Error
+	 * @since 1.0.0
 	 */
 	private static function gone(): WP_Error {
 		return new WP_Error( 'export_gone', __( 'This export is no longer running. It may have finished, been cancelled or been cleared away.', 'sugarcommerce' ), [ 'status' => 404 ] );
@@ -351,6 +353,7 @@ final class Controller {
 	 * The answer for somebody without the capability.
 	 *
 	 * @return WP_Error
+	 * @since 1.0.0
 	 */
 	private static function forbidden(): WP_Error {
 		return new WP_Error( 'rest_forbidden', __( 'You are not allowed to export this.', 'sugarcommerce' ), [ 'status' => rest_authorization_required_code() ] );

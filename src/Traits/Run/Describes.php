@@ -173,6 +173,7 @@ trait Describes {
 	 * @param int $expires A Unix time.
 	 *
 	 * @return string
+	 * @since 1.0.0
 	 */
 	private static function until( int $expires ): string {
 		return sprintf(

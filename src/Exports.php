@@ -317,6 +317,7 @@ final class Exports {
 	 * Attach the hooks every export shares, once.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	private static function hook(): void {
 		if ( self::$hooked ) {

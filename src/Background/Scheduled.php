@@ -78,6 +78,7 @@ final class Scheduled implements Queue {
 	 * The Action Scheduler group the chunks go in.
 	 *
 	 * @return object The jobs library's Scheduler.
+	 * @since 1.0.0
 	 */
 	private static function group(): object {
 		/**

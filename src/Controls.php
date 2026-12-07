@@ -154,6 +154,7 @@ final class Controls {
 	 * @param Export $export The export.
 	 *
 	 * @return bool
+	 * @since 1.0.0
 	 */
 	private static function choice( Export $export ): bool {
 		/**
@@ -175,6 +176,7 @@ final class Controls {
 	 * @param Export $export The export.
 	 *
 	 * @return string
+	 * @since 1.0.0
 	 */
 	private static function label( Export $export ): string {
 		/**
@@ -196,6 +198,7 @@ final class Controls {
 	 * @param Export $export The export.
 	 *
 	 * @return string
+	 * @since 1.0.0
 	 */
 	private static function note( Export $export ): string {
 		/**

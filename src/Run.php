@@ -105,6 +105,8 @@ final class Run {
 	 * Build one from what was kept.
 	 *
 	 * @param array<string, mixed> $state What was kept.
+	 *
+	 * @since 1.0.0
 	 */
 	private function __construct( array $state ) {
 		$this->state = array_merge(

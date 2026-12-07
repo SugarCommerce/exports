@@ -149,6 +149,7 @@ final class Chunk {
 	 * @param int      $attempt Which attempt this was.
 	 *
 	 * @return void
+	 * @since 1.0.0
 	 */
 	private static function failed( Run $run, Export $export, WP_Error $error, int $attempt ): void {
 		$queue = Exports::queue();
@@ -192,6 +193,7 @@ final class Chunk {
 	 * it may have stops there and queues the next, which starts afresh.
 	 *
 	 * @return bool
+	 * @since 1.0.0
 	 */
 	private static function full(): bool {
 		$flushes = function_exists( 'wp_cache_supports' ) ? wp_cache_supports( 'flush_runtime' ) : function_exists( 'wp_cache_flush_runtime' );
@@ -220,6 +222,7 @@ final class Chunk {
 	 * How long one action writes for.
 	 *
 	 * @return float Seconds.
+	 * @since 1.0.0
 	 */
 	private static function seconds(): float {
 		/**
@@ -238,6 +241,7 @@ final class Chunk {
 	 * How many rows one action writes, at most.
 	 *
 	 * @return int
+	 * @since 1.0.0
 	 */
 	private static function rows(): int {
 		/**
