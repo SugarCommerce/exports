@@ -29,6 +29,15 @@ use SugarCommerce\Plugin\Assets;
  * `sugarcommerce-exports:start` on them; while one is running, that does
  * nothing.
  *
+ * A button somewhere else -- beside a screen's heading -- that opens a
+ * panel holding the controls and starts the export is trigger() and
+ * panel(): the panel is hidden until the button is pressed, or while an
+ * export started earlier is still being written, and hands the export the
+ * filters it was drawn with.
+ *
+ *     echo Controls::trigger( 'orders', [ 'class' => 'page-title-action' ] );
+ *     echo Controls::panel( 'orders', [ 'title' => __( 'Exporting the orders listed.', 'my-plugin' ), 'filters' => $listed ] );
+ *
  * Everything the script needs is on the element itself -- the export, this
  * build's REST address and a nonce, and the person's background run if
  * they have one -- rather than in a global, so two copies of the library
@@ -151,6 +160,78 @@ final class Controls {
 			. '</div>';
 
 		return $html . '</div>';
+	}
+
+	/**
+	 * A button that opens an export's panel and starts it.
+	 *
+	 * Markup a list table's heading keeps through kses: a button with its
+	 * class and the panel it controls, and nothing else.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string               $id   The export.
+	 * @param array<string, mixed> $args {
+	 *     @type string $label What it says. "Export CSV".
+	 *     @type string $class Its classes. "button".
+	 *     @type string $panel The panel's id. panel_id().
+	 * }
+	 *
+	 * @return string
+	 */
+	public static function trigger( string $id, array $args = [] ): string {
+		return sprintf(
+			'<button type="button" class="%1$s sugarcommerce-exports-trigger" aria-controls="%2$s">%3$s</button>',
+			esc_attr( (string) ( $args['class'] ?? 'button' ) ),
+			esc_attr( (string) ( $args['panel'] ?? self::panel_id( $id ) ) ),
+			esc_html( (string) ( $args['label'] ?? __( 'Export CSV', 'sugarcommerce' ) ) )
+		);
+	}
+
+	/**
+	 * The panel a trigger() opens: a line saying what is exported, the
+	 * controls with no button of their own, and the filters to start with.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string               $id   The export.
+	 * @param array<string, mixed> $args {
+	 *     @type string                $id      Its id. panel_id().
+	 *     @type string                $title   What it says over the controls.
+	 *     @type array<string, scalar> $filters Sent as the export's `filters`.
+	 * }
+	 *
+	 * @return string '' when there are no controls for this person.
+	 */
+	public static function panel( string $id, array $args = [] ): string {
+		$controls = self::html( $id, [ 'button' => false ] );
+
+		if ( '' === $controls ) {
+			return '';
+		}
+
+		$title = (string) ( $args['title'] ?? '' );
+
+		return sprintf(
+			'<div id="%1$s" class="sugarcommerce-exports-panel" data-filters="%2$s" hidden>%3$s%4$s</div>',
+			esc_attr( (string) ( $args['id'] ?? self::panel_id( $id ) ) ),
+			esc_attr( (string) wp_json_encode( (object) array_filter( (array) ( $args['filters'] ?? [] ), 'is_scalar' ) ) ),
+			'' !== $title ? '<p class="sugarcommerce-exports-panel-title">' . esc_html( $title ) . '</p>' : '',
+			$controls
+		);
+	}
+
+	/**
+	 * An export's panel's id, unless one is given.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $id The export.
+	 *
+	 * @return string
+	 */
+	public static function panel_id( string $id ): string {
+		return 'sugarcommerce-exports-panel-' . preg_replace( '/[^A-Za-z0-9_-]/', '', $id );
 	}
 
 	/**

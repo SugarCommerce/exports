@@ -99,4 +99,46 @@ final class ControlsTest extends TestCase {
 		$this->assertSame( '', Controls::html( 'numbers' ) );
 		$this->assertSame( '', Controls::html( 'other' ) );
 	}
+
+	/**
+	 * A button elsewhere opens a panel of controls with no button of their
+	 * own, which carries the filters to start with; nothing for somebody
+	 * who may not export.
+	 */
+	public function test_a_button_elsewhere_and_its_panel(): void {
+		$this->numbers( 5 );
+
+		$this->assertSame(
+			'<button type="button" class="page-title-action sugarcommerce-exports-trigger" aria-controls="log-export">Export &lt;CSV&gt;</button>',
+			Controls::trigger(
+				'numbers',
+				[
+					'class' => 'page-title-action',
+					'panel' => 'log-export',
+					'label' => 'Export <CSV>',
+				]
+			)
+		);
+		$this->assertStringContainsString( 'class="button sugarcommerce-exports-trigger" aria-controls="sugarcommerce-exports-panel-numbers">Export CSV</button>', Controls::trigger( 'numbers' ) );
+
+		$panel = Controls::panel(
+			'numbers',
+			[
+				'id'      => 'log-export',
+				'title'   => 'Exporting the entries listed.',
+				'filters' => [
+					'type' => 'login',
+					'list' => [ 'not', 'scalar' ],
+				],
+			]
+		);
+
+		$this->assertStringStartsWith( '<div id="log-export" class="sugarcommerce-exports-panel" data-filters="{&quot;type&quot;:&quot;login&quot;}" hidden><p class="sugarcommerce-exports-panel-title">Exporting the entries listed.</p><div class="sugarcommerce-exports"', $panel );
+		$this->assertStringNotContainsString( 'sugarcommerce-exports-start', $panel );
+		$this->assertStringContainsString( 'data-filters="{}"', Controls::panel( 'numbers' ) );
+
+		$GLOBALS['ex_caps'] = [];
+
+		$this->assertSame( '', Controls::panel( 'numbers' ) );
+	}
 }

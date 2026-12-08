@@ -113,6 +113,24 @@ document
 	.dispatchEvent( new CustomEvent( 'sugarcommerce-exports:start' ) );
 ```
 
+**A button beside the heading, the controls in a panel.** The usual case of
+the above is a list's Export button by its heading and the controls in a
+panel under it, hidden until there is something to show. `trigger()` is the
+button (markup a list table's heading keeps through kses) and `panel()` the
+panel: the button shows it and starts the export -- or shows how far one
+already being written has got -- and the panel hands the export its
+`filters` as it starts (`args.filters`). A panel whose export is still being
+written in the background, or is ready, shows as the page opens.
+
+```php
+echo Controls::trigger( 'myshop-orders', [ 'class' => 'page-title-action', 'label' => __( 'Export CSV', 'my-plugin' ) ] );
+
+echo Controls::panel( 'myshop-orders', [
+	'title'   => __( 'Exporting the orders listed.', 'my-plugin' ),
+	'filters' => [ 'status' => 'paid' ],
+] );
+```
+
 **A family registered late.** A screen that puts itself together only when
 something asks -- a report -- names a callback that registers its exports
 when one of them is first asked for:
