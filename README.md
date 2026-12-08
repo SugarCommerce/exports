@@ -327,7 +327,7 @@ npm run lint:js
 ## Requirements
 
 * PHP 8.3 or later
-* WordPress 7.1 or later
+* WordPress 7.2 or later
 * Action Scheduler 3.6 or later and `sugarcommerce/jobs`, for the background
 
 ## License
