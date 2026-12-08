@@ -23,7 +23,11 @@ use SugarCommerce\Plugin\Assets;
  * title, its description and its filters -- and this goes inside it.
  * Whatever the script should send with the start, the caller adds when the
  * script asks: it fires `sugarcommerce-exports:collect` on the controls,
- * bubbling, with `detail.args` to add to, just before it starts.
+ * bubbling, with `detail.args` to add to, just before it starts. A card
+ * whose own button starts the export -- one beside a screen's heading --
+ * draws the controls with no button (`'button' => false`) and fires
+ * `sugarcommerce-exports:start` on them; while one is running, that does
+ * nothing.
  *
  * Everything the script needs is on the element itself -- the export, this
  * build's REST address and a nonce, and the person's background run if
@@ -60,7 +64,12 @@ final class Controls {
 	 *
 	 * @param string               $id      The export.
 	 * @param array<string, mixed> $options {
-	 *     @type string $button What the button says. "Export CSV".
+	 *     @type string|false $button What the button says. "Export CSV".
+	 *                                False for none: the caller starts the
+	 *                                export from a button of its own, by
+	 *                                firing `sugarcommerce-exports:start` on
+	 *                                the controls, and the row of buttons
+	 *                                is there only while Cancel is.
 	 * }
 	 *
 	 * @return void
@@ -89,7 +98,7 @@ final class Controls {
 
 		$background = Exports::background( $export );
 		$run        = $background ? Runner::current( $export, get_current_user_id() ) : null;
-		$button     = (string) ( $options['button'] ?? __( 'Export CSV', 'sugarcommerce' ) );
+		$button     = $options['button'] ?? __( 'Export CSV', 'sugarcommerce' );
 
 		$attributes = [
 			'class'                      => 'sugarcommerce-exports',
@@ -135,9 +144,9 @@ final class Controls {
 		}
 
 		$html .= '<div class="sugarcommerce-exports-actions">'
-			. '<button type="button" class="button button-primary sugarcommerce-exports-start" data-text="' . esc_attr( $button ) . '">'
-			. '<span class="button-text">' . esc_html( $button ) . '</span>'
-			. '</button>'
+			. ( false === $button ? '' : '<button type="button" class="button button-primary sugarcommerce-exports-start" data-text="' . esc_attr( (string) $button ) . '">'
+				. '<span class="button-text">' . esc_html( (string) $button ) . '</span>'
+				. '</button>' )
 			. '<button type="button" class="button sugarcommerce-exports-cancel" hidden>' . esc_html__( 'Cancel', 'sugarcommerce' ) . '</button>'
 			. '</div>';
 

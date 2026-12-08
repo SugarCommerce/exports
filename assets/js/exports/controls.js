@@ -28,6 +28,13 @@ import { beacon, createAsk, friendly } from '../lib/rest';
 export const COLLECT = 'sugarcommerce-exports:collect';
 
 /**
+ * The event a card fires on the controls to start the export from a button
+ * of its own -- controls drawn with `'button' => false` have none. While
+ * one is running, it does nothing.
+ */
+export const START = 'sugarcommerce-exports:start';
+
+/**
  * What the warning before leaving says, where a browser shows it.
  *
  * @return {string} The words.
@@ -306,6 +313,8 @@ export function setupControls(
 			start();
 		} );
 	}
+
+	box.addEventListener( START, start );
 
 	if ( view.parts.cancel ) {
 		view.parts.cancel.addEventListener( 'click', ( event ) => {

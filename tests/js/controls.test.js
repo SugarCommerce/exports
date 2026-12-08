@@ -6,7 +6,11 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import { COLLECT, setupControls } from '../../assets/js/exports/controls';
+import {
+	COLLECT,
+	START,
+	setupControls,
+} from '../../assets/js/exports/controls';
 import { draw, REST, run, settle, shows, site } from './support';
 
 /**
@@ -114,6 +118,38 @@ describe( 'an export in the browser', () => {
 			cancel: false,
 		} );
 		expect( leave() ).toBe( false );
+	} );
+
+	test( 'with no button of its own, is started by the card, once', async () => {
+		const box = draw( { button: false } );
+		const apiFetch = site( {
+			start: [ run() ],
+			batch: [
+				run( { done: 10, percent: 40 } ),
+				new Promise( () => {} ),
+			],
+		} );
+
+		setupControls( box, { apiFetch, ...page } );
+
+		expect( box.querySelector( '.sugarcommerce-exports-start' ) ).toBe(
+			null
+		);
+
+		box.dispatchEvent( new window.CustomEvent( START ) );
+
+		expect( shows( box ) ).toMatchObject( { bar: true, start: null } );
+
+		await settle();
+
+		// Asked again while it runs: the one it has carries on.
+		box.dispatchEvent( new window.CustomEvent( START ) );
+		await settle();
+
+		expect(
+			apiFetch.asked.filter( ( asked ) => asked.path === 'start' )
+		).toHaveLength( 1 );
+		expect( shows( box ) ).toMatchObject( { cancel: true } );
 	} );
 
 	test( 'shows the line the server wrote, numbers and all', async () => {

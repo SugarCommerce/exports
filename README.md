@@ -100,6 +100,19 @@ strings and lists of them, two levels deep, and hands it to `args`, whose
 answer is kept with the run: every later batch, including one an hour later
 in the background, is asked with the same. So it must be plain values.
 
+**Started from a button of the card's own.** Controls drawn with
+`Controls::render( 'myshop-orders', [ 'button' => false ] )` have no start
+button: the card's own -- one beside the screen's heading -- fires
+`sugarcommerce-exports:start` on them (`[data-sugarcommerce-exports]`), and
+they start as their button would have. While one is running, it does
+nothing. Their row of buttons takes no room until Cancel is in it.
+
+```js
+document
+	.querySelector( '[data-sugarcommerce-exports="myshop-orders"]' )
+	.dispatchEvent( new CustomEvent( 'sugarcommerce-exports:start' ) );
+```
+
 **A family registered late.** A screen that puts itself together only when
 something asks -- a report -- names a callback that registers its exports
 when one of them is first asked for:

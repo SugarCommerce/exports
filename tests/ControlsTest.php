@@ -37,6 +37,23 @@ final class ControlsTest extends TestCase {
 	}
 
 	/**
+	 * Controls a card starts from a button of its own have none, and keep
+	 * Cancel; the stylesheet gives their row no room until Cancel shows.
+	 */
+	public function test_controls_with_no_button_of_their_own(): void {
+		$this->numbers( 5 );
+
+		$html = Controls::html( 'numbers', [ 'button' => false ] );
+
+		$this->assertStringNotContainsString( 'sugarcommerce-exports-start', $html );
+		$this->assertStringContainsString( '<div class="sugarcommerce-exports-actions"><button type="button" class="button sugarcommerce-exports-cancel" hidden>', $html );
+
+		$css = (string) file_get_contents( dirname( __DIR__ ) . '/assets/css/exports.css' );
+
+		$this->assertMatchesRegularExpression( '/\.sugarcommerce-exports-actions:not\(:has\(> :not\(\[hidden\]\)\)\)\s*\{\s*display:\s*none;/', $css );
+	}
+
+	/**
 	 * With a background, the choice, its words from the filter, and the
 	 * person's running export carried in.
 	 */

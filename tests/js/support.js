@@ -12,9 +12,11 @@ export const REST = 'https://example.test/wp-json/sugarcommerce-exports/v1/';
  * @param {Object}  options            What to draw.
  * @param {boolean} options.background Whether the choice is there.
  * @param {Object=} options.run        A run the person already has.
+ * @param {boolean} options.button     Whether the controls have a start
+ *                                     button of their own.
  * @return {HTMLElement} The controls.
  */
-export function draw( { background = false, run } = {} ) {
+export function draw( { background = false, run, button = true } = {} ) {
 	document.body.innerHTML = `<div class="reports-export-card">
 		<div class="sugarcommerce-exports" data-sugarcommerce-exports="shop-orders"
 			data-rest="${ REST }" data-nonce="n0nce" data-background="${ background ? 1 : 0 }"
@@ -35,7 +37,11 @@ export function draw( { background = false, run } = {} ) {
 					: ''
 			}
 			<div class="sugarcommerce-exports-actions">
-				<button type="button" class="button sugarcommerce-exports-start" data-text="Export CSV"><span class="button-text">Export CSV</span></button>
+				${
+					button
+						? '<button type="button" class="button sugarcommerce-exports-start" data-text="Export CSV"><span class="button-text">Export CSV</span></button>'
+						: ''
+				}
 				<button type="button" class="button sugarcommerce-exports-cancel" hidden>Cancel</button>
 			</div>
 		</div>
@@ -136,7 +142,7 @@ export function shows( box ) {
 		summary: part( 'summary' ).textContent,
 		link: part( 'download' ).getAttribute( 'href' ),
 		error: part( 'error' ).hidden ? '' : part( 'error' ).textContent,
-		start: ! part( 'start' ).disabled,
+		start: part( 'start' ) ? ! part( 'start' ).disabled : null,
 		cancel: ! part( 'cancel' ).hidden,
 	};
 }

@@ -98,6 +98,12 @@
 	gap: 8px;
 }
 
+/* Controls with no button of their own (`'button' => false`): the row is
+   there while Cancel is, and takes no room the rest of the time. */
+.sugarcommerce-exports-actions:not(:has(> :not([hidden]))) {
+	display: none;
+}
+
 /* A phone: the buttons are big enough for a thumb. */
 @media screen and (max-width: 600px) {
 	.sugarcommerce-exports-actions .button {
