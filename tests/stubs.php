@@ -431,6 +431,16 @@ if ( ! function_exists( 'wp_schedule_event' ) ) {
 	}
 }
 
+if ( ! function_exists( 'wp_unschedule_hook' ) ) {
+	function wp_unschedule_hook( $hook ) {
+		$there = isset( $GLOBALS['ex_cron'][ $hook ] );
+
+		unset( $GLOBALS['ex_cron'][ $hook ] );
+
+		return (int) $there;
+	}
+}
+
 if ( ! function_exists( 'nocache_headers' ) ) {
 	function nocache_headers() {}
 }

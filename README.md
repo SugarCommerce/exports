@@ -265,6 +265,12 @@ state file rather than a transient: a transient on a site with an object
 cache can be evicted, and a background export half way through cannot be
 forgotten because the cache was busy.
 
+`Exports::shut_down()`, from the plugin's deactivation hook, removes every
+file at once and takes the daily job off the schedule: with the plugin off
+nothing would clear them later, and an export is a list of people. The
+folder stays for the plugin being switched on again; a plugin being deleted
+removes it.
+
 A daily WP-Cron job removes a run nobody has written to for a day, a
 finished one nobody downloaded once its link has expired, and a stray file
 after a day.

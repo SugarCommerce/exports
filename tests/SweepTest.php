@@ -118,4 +118,35 @@ final class SweepTest extends TestCase {
 		$this->assertFileExists( $directory . '/.htaccess' );
 		$this->assertFileExists( $directory . '/index.php' );
 	}
+
+	/**
+	 * Switched off, the plugin's clear-out never runs again: everything
+	 * goes at once -- a run still being written, a finished one whose link
+	 * has a day to go, a file with nothing known about it -- and the job
+	 * with it. The folder stays, guarded.
+	 */
+	public function test_shutting_down_removes_every_file_and_the_job(): void {
+		$export   = $this->numbers( 25 );
+		$writing  = $this->start( $export );
+		$finished = $this->finish( $this->start( $export ), $export );
+		$stray    = Files::path( 'left-behind' );
+
+		file_put_contents( $stray, "a,b\n" );
+
+		$GLOBALS['ex_cron']['sugarcommerce_exports_sweep'] = time() + HOUR_IN_SECONDS;
+
+		// The daily clear-out, today, would keep all three.
+		$this->assertSame( 0, Files::sweep() );
+
+		$this->assertSame( 3, Exports::shut_down() );
+
+		$this->assertFileDoesNotExist( $writing->file() );
+		$this->assertFileDoesNotExist( $finished->file() );
+		$this->assertFileDoesNotExist( $stray );
+		$this->assertNull( Run::find( $writing->token() ) );
+		$this->assertNull( Run::find( $finished->token() ) );
+		$this->assertSame( [], (array) glob( trailingslashit( Files::folder()->path() ) . '*.{csv,json}', GLOB_BRACE ) );
+		$this->assertFalse( wp_next_scheduled( 'sugarcommerce_exports_sweep' ) );
+		$this->assertDirectoryExists( Files::folder()->path() );
+	}
 }

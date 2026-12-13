@@ -314,6 +314,27 @@ final class Exports {
 	}
 
 	/**
+	 * Stop, for a plugin being switched off.
+	 *
+	 * The daily clear-out is this library's, and it goes with the plugin:
+	 * a file left then is left for good, and an export is a list of
+	 * people. So every file goes now, finished or not, and the clear-out
+	 * is taken off the schedule rather than left firing into nothing.
+	 * Call it from the plugin's deactivation hook. The folder and its
+	 * guard files stay, for the plugin being switched on again; a plugin
+	 * being deleted removes the folder itself ({@see Files::folder()}).
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return int How many runs and stray files were removed.
+	 */
+	public static function shut_down(): int {
+		wp_unschedule_hook( Runtime::hook( 'sweep' ) );
+
+		return Files::sweep_at( PHP_INT_MAX );
+	}
+
+	/**
 	 * Attach the hooks every export shares, once.
 	 *
 	 * @return void
