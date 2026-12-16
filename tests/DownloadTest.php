@@ -130,6 +130,32 @@ final class DownloadTest extends TestCase {
 	}
 
 	/**
+	 * A HEAD request -- a download manager asking how big it is -- is not a
+	 * download: nothing is recorded, and the link still works.
+	 */
+	public function test_asking_for_its_headers_does_not_use_the_link(): void {
+		[ $run, $query ] = $this->link();
+
+		[ $found, $export ] = Download::check( $query );
+
+		$_SERVER['REQUEST_METHOD'] = 'HEAD';
+
+		ob_start();
+
+		try {
+			Download::deliver( $found, $export );
+		} finally {
+			unset( $_SERVER['REQUEST_METHOD'] );
+			$sent = (string) ob_get_clean();
+		}
+
+		$this->assertSame( '', $sent );
+		$this->assertCount( 0, $this->fired( 'downloaded' ) );
+		$this->assertFileExists( $run->file() );
+		$this->assertIsArray( Download::check( $query ) );
+	}
+
+	/**
 	 * One written in the background, whose link went to an inbox, is
 	 * deleted too once it has been downloaded: the link works once.
 	 */

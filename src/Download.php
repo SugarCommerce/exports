@@ -215,6 +215,14 @@ final class Download {
 	 * @return void
 	 */
 	public static function deliver( Run $run, Export $export ): void {
+		// Asked about, not downloaded: a HEAD request is sent the headers and
+		// nothing else, and the link still works once after it.
+		if ( self::is_head() ) {
+			self::send( $run );
+
+			return;
+		}
+
 		/**
 		 * Fires as a finished export is downloaded, before it is sent.
 		 *
@@ -282,10 +290,28 @@ final class Download {
 			}
 		}
 
+		if ( self::is_head() ) {
+			return false;
+		}
+
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- streamed as it is read; WP_Filesystem would hold the whole export in memory first. Checked to be inside the guarded folder.
 		$sent = readfile( $path );
 
 		return $size === $sent && 0 === connection_aborted();
+	}
+
+	/**
+	 * Whether only the headers were asked for.
+	 *
+	 * PHP throws the body of such an answer away, but readfile() still says
+	 * all of it was sent.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool
+	 */
+	private static function is_head(): bool {
+		return 'HEAD' === strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) );
 	}
 
 	/**
