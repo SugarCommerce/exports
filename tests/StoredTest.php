@@ -75,6 +75,30 @@ final class StoredTest extends TestCase {
 	}
 
 	/**
+	 * A state file that is part way through being written is waited for, not
+	 * read empty: the run would be taken for gone, and forgotten.
+	 */
+	public function test_a_state_file_being_written_is_waited_for(): void {
+		$run   = $this->start( $this->numbers( 5 ) );
+		$path  = Files::path( $run->name(), 'json' );
+		$state = (string) file_get_contents( $path );
+
+		// As save() does it, in another process, stopped half way.
+		$code   = '$f = fopen( $argv[1], "cb" ); flock( $f, LOCK_EX ); ftruncate( $f, 0 ); echo "emptied"; usleep( 300000 ); fwrite( $f, $argv[2] );';
+		$writer = proc_open( [ PHP_BINARY, '-n', '-r', $code, '--', $path, $state ], [ 1 => [ 'pipe', 'w' ] ], $pipes );
+
+		$this->assertIsResource( $writer );
+		$this->assertSame( 'emptied', fread( $pipes[1], 7 ) );
+
+		$found = Run::find( $run->token() );
+
+		proc_close( $writer );
+
+		$this->assertSame( $run->name(), $found?->name() );
+		$this->assertArrayHasKey( Run::index( $run->token() ), $GLOBALS['ex_options'] );
+	}
+
+	/**
 	 * A state file that says it is another run's is not believed.
 	 */
 	public function test_a_state_file_is_checked_against_its_name(): void {

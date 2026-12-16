@@ -74,14 +74,44 @@ trait Stored {
 			return null;
 		}
 
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a file in this library's own folder, named by a name checked above; WP_Filesystem would need credentials an Action Scheduler run has no way to ask for.
-		$state = json_decode( (string) file_get_contents( $path ), true );
+		$state = json_decode( self::contents( $path ), true );
 
 		if ( ! is_array( $state ) || ( $state['name'] ?? '' ) !== $name || 1 !== preg_match( self::TOKEN, (string) ( $state['token'] ?? '' ) ) ) {
 			return null;
 		}
 
 		return new self( $state );
+	}
+
+	/**
+	 * What a state file holds, once nothing is writing it.
+	 *
+	 * save() empties the file and fills it again under a lock. Read without
+	 * one, a page asking how far a background export has got could find it
+	 * empty, take the run for gone, and forget it.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $path The file.
+	 *
+	 * @return string '' when it cannot be read.
+	 */
+	private static function contents( string $path ): string {
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- a file in this library's own folder, named by a name checked by read(); WP_Filesystem has no locks, and would need credentials an Action Scheduler run has no way to ask for.
+		$file = @fopen( $path, 'rb' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- cancelled since is_file() is a run that has gone, not a fault.
+
+		if ( false === $file ) {
+			return '';
+		}
+
+		flock( $file, LOCK_SH );
+
+		$contents = (string) stream_get_contents( $file );
+
+		fclose( $file );
+		// phpcs:enable WordPress.WP.AlternativeFunctions
+
+		return $contents;
 	}
 
 	/**
