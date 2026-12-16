@@ -195,6 +195,13 @@ final class Download {
 
 		[ $run, $export ] = $checked;
 
+		// What anything else has printed, or is holding output back for: a
+		// stray byte would be the first of the file, whose last would be cut
+		// off by its length, and a buffer would hold all of it in memory.
+		while ( ob_get_level() > 0 && ob_end_clean() ) {
+			continue;
+		}
+
 		self::deliver( $run, $export );
 
 		exit;

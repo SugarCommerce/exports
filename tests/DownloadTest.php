@@ -130,6 +130,49 @@ final class DownloadTest extends TestCase {
 	}
 
 	/**
+	 * What another plugin has printed by then, or a buffer it has left open,
+	 * does not get into the file.
+	 */
+	public function test_only_the_file_is_sent(): void {
+		$code = <<<'PHP'
+			require $argv[1];
+			ex_reset();
+
+			use SugarCommerce\Exports\{ Download, Exports, Runner };
+
+			$export = Exports::register( 'numbers', [
+				'title'      => 'Numbers',
+				'capability' => 'manage_options',
+				'columns'    => [ 'id' => 'ID' ],
+				'count'      => static fn(): int => 3,
+				'rows'       => static fn( array $args ): array => 0 === (int) $args['offset'] ? [ [ 'id' => 1 ], [ 'id' => 2 ], [ 'id' => 3 ] ] : [],
+			] );
+			$run = Runner::start( $export, [], false, 1 );
+
+			while ( $run->is_running() ) {
+				Runner::batch( $run, $export );
+			}
+
+			register_shutdown_function( static fn() => ex_remove( $GLOBALS['ex_uploads'] ) );
+			parse_str( (string) parse_url( Download::url( $run ), PHP_URL_QUERY ), $_GET );
+
+			ob_start();
+			echo 'stray';
+			ob_start();
+			Download::serve();
+			PHP;
+
+		$process = proc_open( [ PHP_BINARY, '-r', $code, '--', __DIR__ . '/bootstrap.php' ], [ 1 => [ 'pipe', 'w' ] ], $pipes );
+
+		$this->assertIsResource( $process );
+
+		$sent = (string) stream_get_contents( $pipes[1] );
+		proc_close( $process );
+
+		$this->assertSame( "\xEF\xBB\xBFID\n1\n2\n3\n", str_replace( "\r\n", "\n", $sent ) );
+	}
+
+	/**
 	 * A HEAD request -- a download manager asking how big it is -- is not a
 	 * download: nothing is recorded, and the link still works.
 	 */
