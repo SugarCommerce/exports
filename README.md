@@ -1,4 +1,4 @@
-# SugarCommerce Exports
+# Exports
 
 CSV exports that do not time out: written a batch at a time from the
 browser, with a bar and a Cancel button, or in the background on Action
