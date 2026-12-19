@@ -12,12 +12,12 @@ declare( strict_types=1 );
 
 namespace SugarCommerce\Exports;
 
-use SugarCommerce\Text\Csv;
+use SugarCommerce\Csv\Csv;
 
 /**
  * Appending a batch of rows to an export's file.
  *
- * Every cell goes through sugarcommerce/text's Csv. A CSV is a text file
+ * Every cell goes through sugarcommerce/csv's Csv. A CSV is a text file
  * until somebody opens it in Excel, at which point a cell beginning `=`,
  * `+`, `-`, `@` or `|` is a formula and runs -- and a customer's name, or a
  * username typed at a login form, is exactly where somebody would plant

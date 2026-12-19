@@ -12,9 +12,9 @@
   ],
   "require": {
     "php": ">=8.3",
+    "sugarcommerce/csv": "dev-main",
     "sugarcommerce/plugin": "dev-main",
-    "sugarcommerce/storage": "dev-main",
-    "sugarcommerce/text": "dev-main"
+    "sugarcommerce/storage": "dev-main"
   },
   "require-dev": {
     "phpcompatibility/phpcompatibility-wp": "^2.1",
@@ -42,7 +42,7 @@
     },
     {
       "type": "path",
-      "url": "../text",
+      "url": "../csv",
       "options": {
         "symlink": false
       }

@@ -41,7 +41,7 @@ composer require sugarcommerce/exports
 ```
 
 It requires `sugarcommerce/storage`, whose guarded upload folder the files are
-written to, `sugarcommerce/text` for the CSV, and `sugarcommerce/plugin`. The
+written to, `sugarcommerce/csv` for the CSV, and `sugarcommerce/plugin`. The
 background needs `sugarcommerce/jobs` and a running copy of Action Scheduler;
 without both, every export is written in the browser.
 
@@ -310,7 +310,7 @@ npm run lint:js
   all, and a link signed for one person fails for anyone else.
 * A row source's exception says only that the export could not be read; its
   message is shown under `WP_DEBUG` with `WP_DEBUG_DISPLAY`.
-* Every cell goes through `SugarCommerce\Text\Csv`, which defuses a leading
+* Every cell goes through `SugarCommerce\Csv\Csv`, which defuses a leading
   `=`, `+`, `-`, `@` or `|`.
 * A file is read only when its path resolves inside the guarded folder.
 * What the page sends is reduced to plain values before any callback sees
