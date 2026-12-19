@@ -1,6 +1,6 @@
 {
   "name": "sugarcommerce/exports",
-  "description": "CSV exports for WordPress plugins that do not time out: written a batch at a time from the browser with a bar and a Cancel button, or in the background on Action Scheduler for a file too big to wait for, and handed over through a signed link.",
+  "description": "CSV exports for WordPress plugins, in batches or in the background.",
   "homepage": "https://github.com/SugarCommerce/exports",
   "type": "library",
   "license": "GPL-2.0-or-later",
